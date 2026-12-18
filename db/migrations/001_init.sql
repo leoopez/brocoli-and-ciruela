@@ -1,8 +1,9 @@
 -- Brocoli & Ciruela: initial schema
 -- Target: PostgreSQL 14+ with PostGIS 3+
 -- See docs/database.md for the design rationale.
+-- Applied by dbmate, which runs each section in its own transaction.
 
-BEGIN;
+-- migrate:up
 
 -- ---------------------------------------------------------------------------
 -- Extensions
@@ -232,4 +233,10 @@ CREATE TRIGGER items_set_updated_at           BEFORE UPDATE ON items           F
 CREATE TRIGGER needs_set_updated_at           BEFORE UPDATE ON needs           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER matches_set_updated_at         BEFORE UPDATE ON matches         FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
-COMMIT;
+-- migrate:down
+DROP TABLE IF EXISTS match_events, messages, matches, needs, item_photos, items,
+  categories, owner_locations, refuge_members, refuges, users;
+DROP FUNCTION IF EXISTS set_updated_at();
+DROP TYPE IF EXISTS handoff_method, match_status, need_urgency, need_status, listing_status,
+  item_size, pet_species, item_condition, member_role, user_role;
+-- Extensions are left installed: other schemas may depend on them.

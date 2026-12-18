@@ -11,6 +11,7 @@ Brocoli & Ciruela links two sides. **Owners** give away pet accessories they no 
 ```mermaid
 erDiagram
   users ||--o{ owner_locations : "has"
+  users ||--o{ sessions : "logs in with"
   users ||--o{ items : "lists"
   users ||--o{ refuge_members : "belongs to"
   refuges ||--o{ refuge_members : "staffed by"
@@ -85,6 +86,7 @@ erDiagram
 | `matches` | An agreed or proposed donation of one item to one refuge, optionally tied to a need. |
 | `messages` | Chat between owner and refuge within a match, so neither side has to share contact details. |
 | `match_events` | Append-only log of match status changes. Used for donation history, impact numbers, and disputes. |
+| `sessions` | Login sessions. Stores only a SHA-256 hash of each token, so a database leak exposes no usable tokens. Deleting the row logs that session out. |
 
 ## Finding matches nearby
 
@@ -172,10 +174,14 @@ The database enforces these invariants:
 
 ## Running locally
 
+Migrations are applied with [dbmate](https://github.com/amacneil/dbmate), run through Docker Compose, so nothing needs installing besides Docker:
+
 ```sh
-docker run -d --name bc-db -e POSTGRES_PASSWORD=pw -p 5432:5432 postgis/postgis:16-3.4
-docker exec -i bc-db psql -U postgres -v ON_ERROR_STOP=1 < db/migrations/001_init.sql
-docker exec -i bc-db psql -U postgres -v ON_ERROR_STOP=1 < db/seed.sql
+make db-reset   # fresh Postgres + PostGIS, migrate, load db/seed.sql
+make migrate    # apply pending migrations
+make rollback   # undo the latest one
 ```
 
-Connection string for local apps: `postgres://postgres:pw@localhost:5432/postgres`.
+New migrations go in `db/migrations/` as `NNN_name.sql`, with a `-- migrate:up` and a `-- migrate:down` section. dbmate records what it has applied in the `schema_migrations` table.
+
+Connection string for local apps: `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. Set `DB_PORT` to use a port other than 5432.
