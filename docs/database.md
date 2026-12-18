@@ -172,10 +172,14 @@ The database enforces these invariants:
 
 ## Running locally
 
+Migrations are applied with [dbmate](https://github.com/amacneil/dbmate), run through Docker Compose, so nothing needs installing besides Docker:
+
 ```sh
-docker run -d --name bc-db -e POSTGRES_PASSWORD=pw -p 5432:5432 postgis/postgis:16-3.4
-docker exec -i bc-db psql -U postgres -v ON_ERROR_STOP=1 < db/migrations/001_init.sql
-docker exec -i bc-db psql -U postgres -v ON_ERROR_STOP=1 < db/seed.sql
+make db-reset   # fresh Postgres + PostGIS, migrate, load db/seed.sql
+make migrate    # apply pending migrations
+make rollback   # undo the latest one
 ```
 
-Connection string for local apps: `postgres://postgres:pw@localhost:5432/postgres`.
+New migrations go in `db/migrations/` as `NNN_name.sql`, with a `-- migrate:up` and a `-- migrate:down` section. dbmate records what it has applied in the `schema_migrations` table.
+
+Connection string for local apps: `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. Set `DB_PORT` to use a port other than 5432.

@@ -27,7 +27,19 @@ Refuges are always short on everyday supplies. At the same time, pet owners accu
 
 ## Status
 
-This repository is in its earliest stage. The product vision is defined; implementation is still ahead.
+Early stage. The database schema is in place ([docs/database.md](docs/database.md)) and the Go API has its first read-only endpoints ([docs/api.md](docs/api.md)).
+
+## Development
+
+Requires Docker and Go 1.25+.
+
+```sh
+make db-reset   # start Postgres + PostGIS, migrate, load sample data
+make run        # API on http://localhost:8080
+make test-db    # all tests against a fresh seeded database (resets local data)
+```
+
+Copy `.env.example` to `.env` for the settings the API reads.
 
 ## Name
 
