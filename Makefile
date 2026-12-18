@@ -5,7 +5,7 @@ COMPOSE  := docker compose
 MIGRATE  := $(COMPOSE) run --rm migrate
 PSQL     := $(COMPOSE) exec -T db psql -U postgres -v ON_ERROR_STOP=1
 
-.PHONY: db-up db-down db-reset migrate rollback seed run test test-db fmt vet build web-install web-dev web-test
+.PHONY: db-up db-down db-reset migrate rollback seed run api-up api-down api-logs test test-db fmt vet build web-install web-dev web-test
 
 db-up:        ## Start Postgres + PostGIS
 	$(COMPOSE) up -d --wait db
@@ -26,6 +26,15 @@ db-reset: db-down db-up migrate seed  ## Fresh database with sample data
 
 run:          ## Run the API locally against the Compose database
 	DATABASE_URL='$(DATABASE_URL)' go run ./cmd/api
+
+api-up:       ## Build and start the API in Docker on :8080 (rebuilds on code changes)
+	$(COMPOSE) --profile app up -d --build --wait api
+
+api-down:     ## Stop and remove the API container; the database keeps running
+	$(COMPOSE) --profile app rm -sf api
+
+api-logs:     ## Follow the API container's logs
+	$(COMPOSE) --profile app logs -f api
 
 test:         ## Unit tests (DB tests are skipped)
 	go test ./...

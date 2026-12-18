@@ -35,19 +35,16 @@ Early stage. In place so far:
 
 ## Development
 
-Requires Docker, Go 1.26+ (an older Go downloads 1.26 automatically) and Node 22+.
+Requires Docker and Node 22+. Go is only needed to run the API outside Docker.
 
 ```sh
-make db-reset   # start Postgres + PostGIS, migrate, load sample data
-make run        # API on http://localhost:8080
-make test-db    # all tests against a fresh seeded database (resets local data)
-
-make web-install
-make web-dev    # web app on http://localhost:5173, calling the API above
-make web-test
+make db-reset      # database with sample data (first time only)
+make api-up        # API in Docker on :8080
+make web-install   # first time only
+make web-dev       # web app on http://localhost:5173
 ```
 
-Copy `.env.example` to `.env` for the settings the API reads.
+The full guide, covering daily use, working on the code, tests, stopping and troubleshooting, is in [docs/local-development.md](docs/local-development.md).
 
 ## Name
 
