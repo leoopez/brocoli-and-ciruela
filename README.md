@@ -27,16 +27,24 @@ Refuges are always short on everyday supplies. At the same time, pet owners accu
 
 ## Status
 
-Early stage. The database schema is in place ([docs/database.md](docs/database.md)) and the Go API has its first read-only endpoints ([docs/api.md](docs/api.md)).
+Early stage. In place so far:
+
+- the database schema ([docs/database.md](docs/database.md))
+- the Go API, with sign-up, login and nearby refuges ([docs/api.md](docs/api.md))
+- a React web app with login, sign-up, an account page and a nearby-refuges search ([web/README.md](web/README.md))
 
 ## Development
 
-Requires Docker and Go 1.26+ (an older Go downloads 1.26 automatically).
+Requires Docker, Go 1.26+ (an older Go downloads 1.26 automatically) and Node 22+.
 
 ```sh
 make db-reset   # start Postgres + PostGIS, migrate, load sample data
 make run        # API on http://localhost:8080
 make test-db    # all tests against a fresh seeded database (resets local data)
+
+make web-install
+make web-dev    # web app on http://localhost:5173, calling the API above
+make web-test
 ```
 
 Copy `.env.example` to `.env` for the settings the API reads.
