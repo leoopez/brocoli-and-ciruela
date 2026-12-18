@@ -5,7 +5,7 @@ COMPOSE  := docker compose
 MIGRATE  := $(COMPOSE) run --rm migrate
 PSQL     := $(COMPOSE) exec -T db psql -U postgres -v ON_ERROR_STOP=1
 
-.PHONY: db-up db-down db-reset migrate rollback seed run test test-db fmt vet build
+.PHONY: db-up db-down db-reset migrate rollback seed run test test-db fmt vet build web-install web-dev web-test
 
 db-up:        ## Start Postgres + PostGIS
 	$(COMPOSE) up -d --wait db
@@ -41,3 +41,12 @@ vet:
 
 build:
 	CGO_ENABLED=0 go build -o bin/api ./cmd/api
+
+web-install:  ## Install frontend dependencies
+	cd web && npm ci
+
+web-dev:      ## Frontend dev server on :5173 (needs `make run` for the API)
+	cd web && npm run dev
+
+web-test:     ## Frontend typecheck, lint and tests
+	cd web && npm run typecheck && npm run lint && npm test
