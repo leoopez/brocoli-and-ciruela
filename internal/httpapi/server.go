@@ -15,6 +15,12 @@ type Store interface {
 	Ping(ctx context.Context) error
 	ListCategories(ctx context.Context) ([]store.Category, error)
 	NearbyRefuges(ctx context.Context, q store.NearbyQuery) ([]store.NearbyRefuge, error)
+
+	CreateUser(ctx context.Context, nu store.NewUser) (store.User, error)
+	UserCredentials(ctx context.Context, email string) (store.User, string, error)
+	CreateSession(ctx context.Context, userID string, tokenHash []byte, userAgent string, expiresAt time.Time) error
+	UserBySession(ctx context.Context, tokenHash []byte) (store.User, error)
+	DeleteSession(ctx context.Context, tokenHash []byte) error
 }
 
 type server struct {
@@ -31,6 +37,11 @@ func New(st Store, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /v1/categories", s.listCategories)
 	mux.HandleFunc("GET /v1/refuges/nearby", s.nearbyRefuges)
+
+	mux.HandleFunc("POST /v1/auth/signup", s.signup)
+	mux.HandleFunc("POST /v1/auth/login", s.login)
+	mux.HandleFunc("POST /v1/auth/logout", s.requireAuth(s.logout))
+	mux.HandleFunc("GET /v1/me", s.requireAuth(s.me))
 
 	return s.recoverPanics(s.logRequests(mux))
 }

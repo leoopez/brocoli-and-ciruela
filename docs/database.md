@@ -11,6 +11,7 @@ Brocoli & Ciruela links two sides. **Owners** give away pet accessories they no 
 ```mermaid
 erDiagram
   users ||--o{ owner_locations : "has"
+  users ||--o{ sessions : "logs in with"
   users ||--o{ items : "lists"
   users ||--o{ refuge_members : "belongs to"
   refuges ||--o{ refuge_members : "staffed by"
@@ -85,6 +86,7 @@ erDiagram
 | `matches` | An agreed or proposed donation of one item to one refuge, optionally tied to a need. |
 | `messages` | Chat between owner and refuge within a match, so neither side has to share contact details. |
 | `match_events` | Append-only log of match status changes. Used for donation history, impact numbers, and disputes. |
+| `sessions` | Login sessions. Stores only a SHA-256 hash of each token, so a database leak exposes no usable tokens. Deleting the row logs that session out. |
 
 ## Finding matches nearby
 

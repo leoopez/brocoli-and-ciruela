@@ -2,8 +2,28 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 )
+
+const maxBodyBytes = 1 << 20
+
+// decodeJSON reads one JSON object with only known fields into dst.
+// On failure it writes a 400 response and returns false.
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	dec.DisallowUnknownFields()
+	err := dec.Decode(dst)
+	if err == nil && !errors.Is(dec.Decode(&struct{}{}), io.EOF) {
+		err = errors.New("trailing data after JSON object")
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_body", "request body must be one JSON object with the documented fields")
+		return false
+	}
+	return true
+}
 
 // listResponse wraps collections so pagination fields can be added later
 // without breaking clients.

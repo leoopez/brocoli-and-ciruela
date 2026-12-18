@@ -13,7 +13,10 @@ import (
 	"github.com/leoopez/brocoli-and-ciruela/internal/store"
 )
 
+// fakeStore implements the catalog methods. Calling any other Store method
+// panics on the nil embedded interface, which flags an unexpected store call.
 type fakeStore struct {
+	Store
 	pingErr   error
 	refuges   []store.NearbyRefuge
 	err       error

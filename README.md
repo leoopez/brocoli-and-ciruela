@@ -31,7 +31,7 @@ Early stage. The database schema is in place ([docs/database.md](docs/database.m
 
 ## Development
 
-Requires Docker and Go 1.25+.
+Requires Docker and Go 1.26+ (an older Go downloads 1.26 automatically).
 
 ```sh
 make db-reset   # start Postgres + PostGIS, migrate, load sample data
