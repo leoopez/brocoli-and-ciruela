@@ -1,0 +1,235 @@
+-- Brocoli & Ciruela: initial schema
+-- Target: PostgreSQL 14+ with PostGIS 3+
+-- See docs/database.md for the design rationale.
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- Extensions
+-- ---------------------------------------------------------------------------
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;  -- gen_random_uuid()
+CREATE EXTENSION IF NOT EXISTS citext;    -- case-insensitive email
+
+-- ---------------------------------------------------------------------------
+-- Enums
+-- ---------------------------------------------------------------------------
+CREATE TYPE user_role       AS ENUM ('owner', 'refuge_staff', 'admin');
+CREATE TYPE member_role     AS ENUM ('admin', 'staff');
+CREATE TYPE item_condition  AS ENUM ('new', 'like_new', 'good', 'fair');
+CREATE TYPE pet_species     AS ENUM ('dog', 'cat', 'bird', 'small_mammal', 'reptile', 'fish', 'other', 'any');
+CREATE TYPE item_size       AS ENUM ('xs', 's', 'm', 'l', 'xl', 'one_size');
+CREATE TYPE listing_status  AS ENUM ('available', 'reserved', 'donated', 'withdrawn');
+CREATE TYPE need_status     AS ENUM ('open', 'partially_fulfilled', 'fulfilled', 'closed');
+CREATE TYPE need_urgency    AS ENUM ('low', 'normal', 'high');
+CREATE TYPE match_status    AS ENUM ('proposed', 'accepted', 'declined', 'scheduled', 'completed', 'cancelled');
+CREATE TYPE handoff_method  AS ENUM ('dropoff', 'pickup');
+
+-- ---------------------------------------------------------------------------
+-- People and organisations
+-- ---------------------------------------------------------------------------
+CREATE TABLE users (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email             citext NOT NULL UNIQUE,
+  password_hash     text,
+  display_name      text NOT NULL,
+  phone             text,
+  role              user_role NOT NULL DEFAULT 'owner',
+  email_verified_at timestamptz,
+  deleted_at        timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE refuges (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name          text NOT NULL,
+  description   text,
+  website       text,
+  contact_email citext,
+  contact_phone text,
+  address_line  text,
+  city          text,
+  region        text,
+  postal_code   text,
+  country       char(2) NOT NULL,
+  location      geography(Point, 4326) NOT NULL,
+  verified_at   timestamptz,
+  deleted_at    timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE refuge_members (
+  refuge_id   uuid NOT NULL REFERENCES refuges(id) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
+  member_role member_role NOT NULL DEFAULT 'staff',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (refuge_id, user_id)
+);
+
+CREATE TABLE owner_locations (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label       text NOT NULL DEFAULT 'Home',
+  location    geography(Point, 4326) NOT NULL,
+  city        text,
+  postal_code text,
+  is_default  boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- At most one default location per owner.
+CREATE UNIQUE INDEX owner_locations_one_default
+  ON owner_locations (user_id) WHERE is_default;
+
+-- ---------------------------------------------------------------------------
+-- Catalogue
+-- ---------------------------------------------------------------------------
+CREATE TABLE categories (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug       text NOT NULL UNIQUE,
+  name       text NOT NULL,
+  parent_id  uuid REFERENCES categories(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Supply: items owners give away
+-- ---------------------------------------------------------------------------
+CREATE TABLE items (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id           uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pickup_location_id uuid REFERENCES owner_locations(id) ON DELETE SET NULL,
+  category_id        uuid NOT NULL REFERENCES categories(id),
+  title              text NOT NULL,
+  description        text,
+  species            pet_species NOT NULL DEFAULT 'any',
+  size               item_size,
+  condition          item_condition NOT NULL,
+  quantity           integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  status             listing_status NOT NULL DEFAULT 'available',
+  -- Copied from the pickup location so geo search hits a single indexed column.
+  location           geography(Point, 4326) NOT NULL,
+  available_until    timestamptz,
+  donated_at         timestamptz,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now(),
+  CHECK ((status = 'donated') = (donated_at IS NOT NULL))
+);
+
+CREATE TABLE item_photos (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_id     uuid NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  storage_key text NOT NULL,
+  position    smallint NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (item_id, position)
+);
+
+-- ---------------------------------------------------------------------------
+-- Demand: what refuges need
+-- ---------------------------------------------------------------------------
+CREATE TABLE needs (
+  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  refuge_id          uuid NOT NULL REFERENCES refuges(id) ON DELETE CASCADE,
+  created_by         uuid REFERENCES users(id) ON DELETE SET NULL,
+  category_id        uuid NOT NULL REFERENCES categories(id),
+  title              text NOT NULL,
+  description        text,
+  species            pet_species NOT NULL DEFAULT 'any',
+  size               item_size,  -- NULL = any size
+  quantity_requested integer NOT NULL CHECK (quantity_requested > 0),
+  quantity_fulfilled integer NOT NULL DEFAULT 0
+                     CHECK (quantity_fulfilled >= 0 AND quantity_fulfilled <= quantity_requested),
+  urgency            need_urgency NOT NULL DEFAULT 'normal',
+  status             need_status NOT NULL DEFAULT 'open',
+  expires_at         timestamptz,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Matching: an agreed donation of an item to a refuge
+-- ---------------------------------------------------------------------------
+CREATE TABLE matches (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_id        uuid NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  refuge_id      uuid NOT NULL REFERENCES refuges(id) ON DELETE CASCADE,
+  need_id        uuid REFERENCES needs(id) ON DELETE SET NULL,  -- NULL = unrequested item
+  initiated_by   uuid REFERENCES users(id) ON DELETE SET NULL,
+  quantity       integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
+  status         match_status NOT NULL DEFAULT 'proposed',
+  handoff_method handoff_method,
+  scheduled_for  timestamptz,
+  completed_at   timestamptz,
+  cancel_reason  text,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  CHECK ((status = 'completed') = (completed_at IS NOT NULL))
+);
+
+-- An item can only be in one live negotiation at a time.
+CREATE UNIQUE INDEX matches_one_active_per_item
+  ON matches (item_id) WHERE status IN ('proposed', 'accepted', 'scheduled');
+
+CREATE TABLE messages (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  match_id   uuid NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  sender_id  uuid REFERENCES users(id) ON DELETE SET NULL,
+  body       text NOT NULL CHECK (length(body) > 0),
+  read_at    timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Append-only audit of match status transitions.
+CREATE TABLE match_events (
+  id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  match_id    uuid NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  from_status match_status,
+  to_status   match_status NOT NULL,
+  actor_id    uuid REFERENCES users(id) ON DELETE SET NULL,
+  note        text,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
+-- Indexes
+-- ---------------------------------------------------------------------------
+CREATE INDEX refuges_location_gist         ON refuges         USING gist (location);
+CREATE INDEX items_location_gist           ON items           USING gist (location);
+CREATE INDEX owner_locations_location_gist ON owner_locations USING gist (location);
+
+CREATE INDEX items_available_by_category ON items (category_id) WHERE status = 'available';
+CREATE INDEX items_owner_id              ON items (owner_id);
+CREATE INDEX needs_open_by_category      ON needs (category_id) WHERE status IN ('open', 'partially_fulfilled');
+CREATE INDEX needs_refuge_id             ON needs (refuge_id);
+
+CREATE INDEX matches_refuge_id     ON matches (refuge_id);
+CREATE INDEX matches_need_id       ON matches (need_id);
+CREATE INDEX messages_match_id     ON messages (match_id, created_at);
+CREATE INDEX match_events_match_id ON match_events (match_id, created_at);
+CREATE INDEX refuge_members_user   ON refuge_members (user_id);
+CREATE INDEX categories_parent_id  ON categories (parent_id);
+
+-- ---------------------------------------------------------------------------
+-- updated_at triggers
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER users_set_updated_at           BEFORE UPDATE ON users           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER refuges_set_updated_at         BEFORE UPDATE ON refuges         FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER owner_locations_set_updated_at BEFORE UPDATE ON owner_locations FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER categories_set_updated_at      BEFORE UPDATE ON categories      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER items_set_updated_at           BEFORE UPDATE ON items           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER needs_set_updated_at           BEFORE UPDATE ON needs           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER matches_set_updated_at         BEFORE UPDATE ON matches         FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+COMMIT;
