@@ -21,6 +21,14 @@ type Store interface {
 	CreateSession(ctx context.Context, userID string, tokenHash []byte, userAgent string, expiresAt time.Time) error
 	UserBySession(ctx context.Context, tokenHash []byte) (store.User, error)
 	DeleteSession(ctx context.Context, tokenHash []byte) error
+
+	CreateLocation(ctx context.Context, userID string, nl store.NewLocation) (store.Location, error)
+	ListLocations(ctx context.Context, userID string) ([]store.Location, error)
+	CreateItem(ctx context.Context, ownerID string, ni store.NewItem) (store.Item, error)
+	ListItems(ctx context.Context, ownerID string, limit int) ([]store.Item, error)
+	NearbyNeeds(ctx context.Context, q store.NeedsQuery) ([]store.NearbyNeed, error)
+	ProposeMatch(ctx context.Context, ownerID, itemID, needID string, quantity int) (store.Match, error)
+	ListMatches(ctx context.Context, ownerID string, limit int) ([]store.Match, error)
 }
 
 type server struct {
@@ -37,11 +45,19 @@ func New(st Store, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /v1/categories", s.listCategories)
 	mux.HandleFunc("GET /v1/refuges/nearby", s.nearbyRefuges)
+	mux.HandleFunc("GET /v1/needs/nearby", s.nearbyNeeds)
 
 	mux.HandleFunc("POST /v1/auth/signup", s.signup)
 	mux.HandleFunc("POST /v1/auth/login", s.login)
 	mux.HandleFunc("POST /v1/auth/logout", s.requireAuth(s.logout))
 	mux.HandleFunc("GET /v1/me", s.requireAuth(s.me))
+
+	mux.HandleFunc("POST /v1/locations", s.requireAuth(s.createLocation))
+	mux.HandleFunc("GET /v1/locations", s.requireAuth(s.listLocations))
+	mux.HandleFunc("POST /v1/items", s.requireAuth(s.createItem))
+	mux.HandleFunc("GET /v1/items", s.requireAuth(s.listItems))
+	mux.HandleFunc("POST /v1/matches", s.requireAuth(s.proposeMatch))
+	mux.HandleFunc("GET /v1/matches", s.requireAuth(s.listMatches))
 
 	return s.recoverPanics(s.logRequests(mux))
 }
