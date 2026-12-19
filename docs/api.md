@@ -109,3 +109,82 @@ Refuges within a radius of a point, nearest first. Soft-deleted refuges are excl
 ```
 
 `open_needs` counts needs that are `open` or `partially_fulfilled`. Refuge locations are public, so exact coordinates are returned. Owner and item locations never are (see [database.md](database.md#design-decisions)).
+
+### `GET /v1/needs/nearby`
+What refuges near a point are asking for: most urgent first, then nearest. Closed, fulfilled and expired needs are excluded.
+
+Takes `lat`, `lng`, `radius_m` and `limit` as above, plus optional filters that describe the item on offer:
+
+| Query | Keeps needs that |
+|---|---|
+| `category` | are in this category (a slug from `/v1/categories`) |
+| `species` | accept this species. `any` keeps all. |
+| `size` | accept this size, or any size |
+
+```json
+{"data": [{
+  "id": "…", "title": "Dog beds for winter", "description": null,
+  "category": "beds", "species": "dog", "size": null, "urgency": "high", "still_needed": 5,
+  "refuge_id": "…", "refuge_name": "Sample Refuge", "refuge_verified": true, "distance_m": 2992
+}]}
+```
+
+The routes below all need a token, and only ever show or use the logged-in user's own locations, items and offers.
+
+### `POST /v1/locations`
+Adds a place to hand items off from.
+
+```json
+{"label": "Home", "lat": 40.441, "lng": -3.6883, "city": "Madrid", "postal_code": "28006", "is_default": true}
+```
+
+Only `lat` and `lng` are required; `label` defaults to `Home`. The first location is always the default. A later one with `is_default: true` takes over. Returns `201` with the location. Exact coordinates are returned only here and in `GET /v1/locations`, to their owner.
+
+### `GET /v1/locations`
+Your pickup locations, default first.
+
+### `POST /v1/items`
+Lists an item to give away.
+
+```json
+{"category": "beds", "title": "Medium dog bed", "description": "Washable cover", "species": "dog",
+ "size": "m", "condition": "good", "quantity": 1, "pickup_location_id": "…"}
+```
+
+| Field | Required | Values |
+|---|---|---|
+| `category` | yes | a slug from `/v1/categories` |
+| `title` | yes | 1 to 120 characters |
+| `condition` | yes | `new`, `like_new`, `good`, `fair` |
+| `description` | no | up to 2000 characters |
+| `species` | no, `any` | `dog`, `cat`, `bird`, `small_mammal`, `reptile`, `fish`, `other`, `any` |
+| `size` | no | `xs`, `s`, `m`, `l`, `xl`, `one_size` |
+| `quantity` | no, 1 | 1 to 1000 |
+| `pickup_location_id` | no | one of your locations; your default if left out |
+
+Returns `201` with the item. Errors: `400 invalid_body`, `422 category_not_found`, `422 location_not_found` (also when you have no location yet). Sending the same request twice creates two items.
+
+### `GET /v1/items`
+Your items, newest first. Optional `limit`, 1 to 100, default 20.
+
+### `POST /v1/matches`
+Offers one of your items to the refuge behind a need.
+
+```json
+{"item_id": "…", "need_id": "…", "quantity": 1}
+```
+
+Without `quantity`, it offers as many as the item has and the need still wants. Returns `201` with the match in status `proposed`. The item stays `available` until the refuge accepts.
+
+| Error | Meaning |
+|---|---|
+| `404 item_not_found` | No such item, or it isn't yours |
+| `404 need_not_found` | No such need |
+| `409 item_unavailable` | The item is reserved, donated, withdrawn or past its date |
+| `409 need_closed` | The need is fulfilled, closed or expired |
+| `409 already_offered` | The item already has an active offer, so retrying is safe |
+| `422 not_compatible` | Category, species or size doesn't fit. An item with no size doesn't fit a need that names one. |
+| `422 quantity_too_large` | More than the item has or the need still wants |
+
+### `GET /v1/matches`
+Offers you've made, newest first. Optional `limit`, 1 to 100, default 20.
