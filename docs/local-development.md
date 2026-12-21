@@ -75,7 +75,12 @@ Don't run `make db-reset` again unless you want a clean database: it deletes all
 make test       # API unit tests, no database needed
 make test-db    # all API tests against a fresh database (deletes local data)
 make web-test   # web app: typecheck, lint and tests
+make agent-test # donation agent: lint and tests, no model needed
 ```
+
+## Donation agent
+
+The LangGraph donation assistant in `agent/` is separate and optional. [agent/README.md](../agent/README.md) has its setup and commands.
 
 ## Stopping
 

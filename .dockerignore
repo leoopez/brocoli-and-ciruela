@@ -1,0 +1,5 @@
+# Keep secrets and other parts of the repo out of the API image's build.
+.git
+**/.env
+agent
+web
