@@ -1,8 +1,9 @@
 """A tool-calling agent loop written by hand, for questions about what refuges need."""
 
-from anthropic import Anthropic
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 
-from donation_agent.answers import check_complete, text_of
+from donation_agent.answers import check_complete
 from donation_agent.api_client import ApiClient
 from donation_agent.tools import TOOLS, run_tool
 
@@ -22,33 +23,21 @@ class StepLimitError(Exception):
     """The model was still calling tools after max_steps calls."""
 
 
-def run_loop(
-    client: Anthropic, model: str, api: ApiClient, message: str, max_steps: int = 8
-) -> str:
+def run_loop(model: BaseChatModel, api: ApiClient, message: str, max_steps: int = 8) -> str:
     """Call the model, run the tools it asks for, and repeat until it answers."""
-    messages: list[dict] = [{"role": "user", "content": message}]
+    with_tools = model.bind_tools(TOOLS)
+    messages: list[BaseMessage] = [SystemMessage(SYSTEM), HumanMessage(message)]
     for _ in range(max_steps):
-        response = client.messages.create(
-            model=model, max_tokens=8000, system=SYSTEM, tools=TOOLS, messages=messages
-        )
-        check_complete(response)
-        if response.stop_reason != "tool_use":
-            return text_of(response)
+        reply = with_tools.invoke(messages)
+        check_complete(reply)
+        if not reply.tool_calls:
+            return reply.text.strip()
 
-        # The content goes back unchanged: it can hold thinking blocks the API needs.
-        messages.append({"role": "assistant", "content": response.content})
-        # All results go in one message, one per tool call.
-        results = []
-        for block in response.content:
-            if block.type == "tool_use":
-                text, failed = run_tool(api, block.name, block.input)
-                results.append(
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": block.id,
-                        "content": text,
-                        "is_error": failed,
-                    }
-                )
-        messages.append({"role": "user", "content": results})
+        # The reply goes back unchanged: Gemini needs the thought signatures it carries.
+        messages.append(reply)
+        # One result per tool call, each tied to its call by id.
+        for call in reply.tool_calls:
+            text, failed = run_tool(api, call["name"], call["args"])
+            status = "error" if failed else "success"
+            messages.append(ToolMessage(text, tool_call_id=call["id"], status=status))
     raise StepLimitError(f"no answer after {max_steps} model calls")

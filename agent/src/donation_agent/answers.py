@@ -1,19 +1,19 @@
 """Checks shared by every model call."""
 
-from typing import Any
+from langchain_core.messages import AIMessage
+
+# Gemini's reasons for blocking an answer.
+BLOCKED = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "LANGUAGE"}
 
 
 class ModelAnswerError(Exception):
     """The model replied, but not with something we can use."""
 
 
-def check_complete(response: Any) -> None:
-    """Raise unless the model finished its answer or is asking for tools."""
-    if response.stop_reason == "refusal":
-        raise ModelAnswerError("the model declined to answer")
-    if response.stop_reason not in ("end_turn", "stop_sequence", "tool_use"):
-        raise ModelAnswerError(f"the model's answer was cut short ({response.stop_reason})")
-
-
-def text_of(response: Any) -> str:
-    return "".join(block.text for block in response.content if block.type == "text").strip()
+def check_complete(message: AIMessage) -> None:
+    """Raise unless the model finished its answer. Gemini reports STOP after tool calls too."""
+    reason = message.response_metadata.get("finish_reason")
+    if reason in BLOCKED:
+        raise ModelAnswerError(f"the model's answer was blocked ({reason})")
+    if reason != "STOP":
+        raise ModelAnswerError(f"the model's answer was cut short ({reason})")

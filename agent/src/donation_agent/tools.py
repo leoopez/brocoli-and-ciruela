@@ -6,28 +6,29 @@ from typing import Any, get_args
 from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.schemas import Category, Size, Species
 
+
+def _tool(name: str, description: str, properties: dict[str, Any]) -> dict[str, Any]:
+    """A tool definition in the format LangChain chat models accept."""
+    # Gemini ignores additionalProperties, so run_tool rejects unknown arguments itself.
+    parameters = {"type": "object", "properties": properties}
+    return {
+        "type": "function",
+        "function": {"name": name, "description": description, "parameters": parameters},
+    }
+
+
 TOOLS: list[dict[str, Any]] = [
-    {
-        "name": "list_categories",
-        "description": "List the item categories the app knows, with their slugs.",
-        "input_schema": {"type": "object", "properties": {}, "additionalProperties": False},
-    },
-    {
-        "name": "search_needs",
-        "description": (
-            "Find what animal refuges near the owner are asking for, most urgent first. "
-            "Uses the owner's saved pickup location. Leave out a filter you don't know."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "category": {"type": "string", "enum": list(get_args(Category))},
-                "species": {"type": "string", "enum": list(get_args(Species))},
-                "size": {"type": "string", "enum": list(get_args(Size))},
-            },
-            "additionalProperties": False,
+    _tool("list_categories", "List the item categories the app knows, with their slugs.", {}),
+    _tool(
+        "search_needs",
+        "Find what animal refuges near the owner are asking for, most urgent first. "
+        "Uses the owner's saved pickup location. Leave out a filter you don't know.",
+        {
+            "category": {"type": "string", "enum": list(get_args(Category))},
+            "species": {"type": "string", "enum": list(get_args(Species))},
+            "size": {"type": "string", "enum": list(get_args(Size))},
         },
-    },
+    ),
 ]
 
 

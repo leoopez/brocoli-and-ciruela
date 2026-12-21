@@ -29,7 +29,7 @@ def test_tool_failures_are_returned(api):
 
 
 def test_every_tool_is_implemented(api):
-    assert all(not run_tool(api, tool["name"], {})[1] for tool in TOOLS)
+    assert all(not run_tool(api, tool["function"]["name"], {})[1] for tool in TOOLS)
 
 
 def test_api_errors_keep_their_code(api, api_calls):

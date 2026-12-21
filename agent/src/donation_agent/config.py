@@ -18,11 +18,11 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    # Real environment variables win over the file. The Anthropic SDK reads
-    # its own credentials from the environment, so they can live there too.
+    # Real environment variables win over the file. The Gemini model reads
+    # GOOGLE_API_KEY from the environment, so it can live in the file too.
     load_dotenv(AGENT_DIR / ".env")
     return Settings(
-        model=os.getenv("MODEL", "claude-opus-5-5"),
+        model=os.getenv("MODEL", "gemini-3.5-flash"),
         api_url=os.getenv("API_URL", "http://localhost:8080"),
         dev_email=os.getenv("DEV_EMAIL", "agent-dev@example.com"),
         dev_password=os.getenv("DEV_PASSWORD", "practice-only"),

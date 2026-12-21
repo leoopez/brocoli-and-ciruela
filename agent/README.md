@@ -4,7 +4,7 @@ An assistant that turns "I have a medium dog bed and two old leashes" into listi
 
 ## Run it locally
 
-You need Docker, [uv](https://docs.astral.sh/uv/) (it installs Python for you) and model access. From the repository root:
+You need Docker, [uv](https://docs.astral.sh/uv/) (it installs Python for you) and a Gemini API key. From the repository root:
 
 ```sh
 make db-reset        # first time only: it deletes existing local data
@@ -16,18 +16,20 @@ make agent-check     # checks the API, the account and the model
 
 ### Model access
 
-The agent calls Claude. Usage is billed to a Claude Console account, which is separate from a claude.ai plan. Pick one:
+The agent calls Google Gemini through LangChain's `langchain-google-genai`. It needs a Gemini API key:
 
-- **Sign in with the browser:** install the [`ant` CLI](https://github.com/anthropics/anthropic-cli), then run `ant auth login`. There is no key to store. If you also use Claude Code and it warns that its own login is ending, run `/login` there first; otherwise it can switch to this sign-in and bill your Console account.
-- **Use an API key:** `cp agent/.env.example agent/.env`, then set `ANTHROPIC_API_KEY` in it. Git ignores that file.
+1. Create one in [Google AI Studio](https://aistudio.google.com/apikey).
+2. `cp agent/.env.example agent/.env`, then uncomment `GOOGLE_API_KEY` in it and add the key. Git ignores that file. `GEMINI_API_KEY` works too.
 
-The default model is `claude-opus-5-5`. Set `MODEL` in `.env` to change it. Consider setting a spending limit in the Console.
+Check [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and your key's limits before running many calls.
+
+The default model is `gemini-3.5-flash`. Set `MODEL` in `.env` to use another one your key can reach, and compare them with `eval`. The model is created in `src/donation_agent/models.py`; the rest of the code takes any LangChain chat model, so another provider would only change that file.
 
 ## Commands
 
 Run these in `agent/`:
 
-| Command | Does | Paid calls |
+| Command | Does | Calls the model |
 |---|---|---|
 | `uv run donation-agent graph "a medium dog bed, good condition"` | The whole assistant. Asks before it lists or offers anything | yes |
 | `uv run donation-agent loop "who needs a dog bed?"` | Answers a question about what refuges need | yes |
@@ -67,6 +69,7 @@ flowchart LR
 | Path in `src/donation_agent/` | Contents |
 |---|---|
 | `graph.py` | The LangGraph graph |
+| `models.py` | Creates the Gemini chat model |
 | `extract.py`, `describe.py` | The two model calls the graph makes |
 | `loop.py`, `tools.py` | The tool-calling loop and its read-only tools |
 | `answers.py` | Checks shared by all model calls |

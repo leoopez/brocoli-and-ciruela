@@ -66,11 +66,11 @@ agent-install: ## Create agent/.venv with Python and the agent's dependencies
 agent-setup:  ## Create the agent's development account (needs the API running)
 	cd agent && uv run donation-agent setup
 
-agent-check:  ## Check the API, the development account and model access (one tiny paid call)
+agent-check:  ## Check the API, the development account and model access (one tiny model call)
 	cd agent && uv run donation-agent check
 
 agent-test:   ## Agent lint and tests; no API or model needed
 	cd agent && uv run ruff check . && uv run ruff format --check . && uv run pytest -rs
 
-agent-eval:   ## Score item extraction on the example messages (paid model calls)
+agent-eval:   ## Score item extraction on the example messages (one model call per example)
 	cd agent && uv run donation-agent eval

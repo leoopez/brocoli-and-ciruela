@@ -5,7 +5,9 @@ import sys
 import uuid
 from functools import partial
 
-import anthropic
+from google.genai.errors import APIError as GoogleAPIError
+from langchain_core.language_models import BaseChatModel
+from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
@@ -17,6 +19,7 @@ from donation_agent.describe import describe
 from donation_agent.extract import extract
 from donation_agent.graph import build_graph
 from donation_agent.loop import StepLimitError, run_loop
+from donation_agent.models import chat_model
 
 
 def setup(settings: Settings) -> None:
@@ -44,26 +47,22 @@ def login(settings: Settings) -> ApiClient:
     return api
 
 
-def check(settings: Settings, client: anthropic.Anthropic) -> None:
+def check(settings: Settings, model: BaseChatModel) -> None:
     """Check each thing the agent depends on. Makes one tiny model call."""
     ApiClient(settings.api_url).ready()
     print(f"ok  Go API at {settings.api_url}")
     login(settings)
     print(f"ok  development account {settings.dev_email}")
-    response = client.messages.create(
-        model=settings.model,
-        max_tokens=1000,
-        messages=[{"role": "user", "content": "Reply with the word ready."}],
-    )
-    usage = response.usage
-    print(f"ok  {settings.model} ({usage.input_tokens} tokens in, {usage.output_tokens} out)")
+    usage = model.invoke("Reply with the word ready.").usage_metadata or {}
+    tokens = f"{usage.get('input_tokens', '?')} tokens in, {usage.get('output_tokens', '?')} out"
+    print(f"ok  {settings.model} ({tokens})")
 
 
-def donate(client: anthropic.Anthropic, settings: Settings, message: str) -> None:
+def donate(model: BaseChatModel, settings: Settings, message: str) -> None:
     """Run the graph, with the terminal standing in for the app."""
     graph = build_graph(
-        partial(extract, client, settings.model),
-        partial(describe, client, settings.model),
+        partial(extract, model),
+        partial(describe, model),
         login(settings),
         InMemorySaver(),
     )
@@ -122,16 +121,16 @@ def run(args: argparse.Namespace) -> int:
         setup(settings)
         return 0
 
-    client = anthropic.Anthropic()
-    extract_message = partial(extract, client, settings.model)
+    model = chat_model(settings.model)
+    extract_message = partial(extract, model)
     if args.command == "check":
-        check(settings, client)
+        check(settings, model)
     elif args.command == "extract":
         print(extract_message(args.message).model_dump_json(indent=2))
     elif args.command == "loop":
-        print(run_loop(client, settings.model, login(settings), args.message))
+        print(run_loop(model, login(settings), args.message))
     elif args.command == "graph":
-        donate(client, settings, args.message)
+        donate(model, settings, args.message)
     elif args.command == "eval":
         return 0 if evals.run(extract_message) else 1
     return 0
@@ -161,12 +160,13 @@ def main() -> None:
         sys.exit(f"Go API: {err}{hint}")
     except (StepLimitError, ModelAnswerError) as err:
         sys.exit(f"stopped: {err}")
-    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as err:
-        sys.exit(f"model access refused: {err.message}\nSee 'Model access' in agent/README.md.")
-    except TypeError as err:
-        # What the SDK raises when it finds no key and no sign-in.
-        if "authentication method" not in str(err):
+    except ValueError as err:
+        # What the Gemini model raises when it is created without a key.
+        if "API key required" not in str(err):
             raise
-        sys.exit("no model access set up yet. See 'Model access' in agent/README.md.")
-    except anthropic.APIError as err:
-        sys.exit(f"model call failed: {err.message}")
+        sys.exit("no Gemini API key set up yet. See 'Model access' in agent/README.md.")
+    except (ChatGoogleGenerativeAIError, GoogleAPIError) as err:
+        hint = ""
+        if "API key" in str(err) or "PERMISSION_DENIED" in str(err):
+            hint = "\nSee 'Model access' in agent/README.md."
+        sys.exit(f"model call failed: {err}{hint}")

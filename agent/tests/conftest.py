@@ -1,8 +1,8 @@
 import json
-from types import SimpleNamespace
 
 import httpx
 import pytest
+from langchain_core.messages import AIMessage, BaseMessage
 
 from donation_agent.api_client import ApiClient
 
@@ -32,30 +32,44 @@ def api(api_calls: list[httpx.Request]) -> ApiClient:
     return ApiClient("http://api.test", token="bcs_test", transport=httpx.MockTransport(handle))
 
 
-def text(value: str) -> SimpleNamespace:
-    return SimpleNamespace(type="text", text=value)
+def answer(text: str = "", *calls: dict, finish: str = "STOP") -> AIMessage:
+    """A reply from the model, ending for the reason Gemini gives."""
+    return AIMessage(
+        content=text, tool_calls=list(calls), response_metadata={"finish_reason": finish}
+    )
 
 
-def tool_use(id: str, name: str, **args: object) -> SimpleNamespace:
-    return SimpleNamespace(type="tool_use", id=id, name=name, input=args)
+def tool_call(id: str, name: str, **args: object) -> dict:
+    return {"id": id, "name": name, "args": args}
+
+
+def structured(parsed: object, finish: str = "STOP", error: Exception | None = None) -> dict:
+    """What with_structured_output(..., include_raw=True) returns."""
+    return {"raw": answer(finish=finish), "parsed": parsed, "parsing_error": error}
 
 
 class FakeModel:
-    """Stands in for anthropic.Anthropic: replays answers and records requests."""
+    """Stands in for a LangChain chat model: replays answers and records requests."""
 
-    def __init__(self, *answers: SimpleNamespace):
+    def __init__(self, *answers: object):
         self.answers = list(answers)
         self.requests: list[dict] = []
-        self.messages = SimpleNamespace(create=self._answer, parse=self._answer)
+        self.tools: list | None = None
+        self.schema: type | None = None
 
-    def _answer(self, **request: object) -> SimpleNamespace:
+    def bind_tools(self, tools: list) -> "FakeModel":
+        self.tools = tools
+        return self
+
+    def with_structured_output(self, schema: type, include_raw: bool = False) -> "FakeModel":
+        assert include_raw, "the code reads the raw reply to see why it ended"
+        self.schema = schema
+        return self
+
+    def invoke(self, messages: list[BaseMessage]) -> object:
         # Copy the conversation: the loop keeps appending to the same list.
-        self.requests.append({**request, "messages": list(request["messages"])})
+        self.requests.append({"messages": list(messages), "tools": self.tools})
         return self.answers.pop(0)
-
-
-def answer(*content: SimpleNamespace, stop_reason: str = "end_turn", **extra: object):
-    return SimpleNamespace(content=list(content), stop_reason=stop_reason, **extra)
 
 
 def sent_json(request: httpx.Request) -> dict:
