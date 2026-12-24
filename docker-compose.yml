@@ -41,5 +41,20 @@ services:
     ports:
       - "${API_PORT:-8080}:8080"
 
+  # The donation assistant for the web app's chat box. Reads GOOGLE_API_KEY and
+  # MODEL from agent/.env.
+  agent:
+    build: ./agent
+    profiles: [app]
+    depends_on:
+      - api
+    env_file:
+      - path: agent/.env
+        required: false
+    environment:
+      API_URL: http://api:8080  # wins over API_URL in agent/.env, meant for the host
+    ports:
+      - "${AGENT_PORT:-8090}:8090"
+
 volumes:
   pgdata:

@@ -25,6 +25,17 @@ Check [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and yo
 
 The default model is `gemini-3.5-flash`. Set `MODEL` in `.env` to use another one your key can reach, and compare them with `eval`. The model is created in `src/donation_agent/models.py`; the rest of the code takes any LangChain chat model, so another provider would only change that file.
 
+## The chat box
+
+The web app's **Assistant** page talks to this agent through a small HTTP service, `src/donation_agent/server.py`. From the repository root:
+
+```sh
+make agent-up      # in Docker, on :8090; reads the key from agent/.env
+make agent-serve   # or in this terminal instead
+```
+
+The service acts as the logged-in owner: the web app sends the owner's session token, and the service checks it with the Go API before doing anything. Only the owner who started a conversation can continue it, and only an explicit yes approves a plan.
+
 ## Commands
 
 Run these in `agent/`:
@@ -75,13 +86,15 @@ flowchart LR
 | `answers.py` | Checks shared by all model calls |
 | `schemas.py` | What an extracted item looks like |
 | `api_client.py` | Client for the Go API |
+| `server.py` | HTTP service for the web app's chat box |
 | `cli.py`, `config.py`, `evals.py` | Commands, settings, scoring |
 
 `evals/examples.jsonl` holds the messages `eval` uses and the items each should give. Run it after changing a prompt or `MODEL`.
 
 ## Limits
 
-- **State lives in memory.** Closing the command in the middle loses the conversation. A web version needs a checkpointer that saves to a database.
+- **State lives in memory.** Closing the command, or restarting the service, ends the conversation. Keeping them needs a checkpointer that saves to a database.
+- **No usage limit.** Any logged-in owner can make Gemini calls on your key through the chat box.
 - **A lost answer can hide a listing.** If the API creates an item but its answer never arrives, the assistant reports an error although the item exists. It doesn't retry, because that could list the item twice. Fixing this needs a change in the Go API.
 - **Offers stay `proposed`.** Refuges can't accept them in the app yet.
 

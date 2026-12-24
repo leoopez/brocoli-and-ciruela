@@ -1,0 +1,8 @@
+# Only pyproject.toml, uv.lock and src/ go into the image. Never the key in .env.
+.env
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+tests
+evals

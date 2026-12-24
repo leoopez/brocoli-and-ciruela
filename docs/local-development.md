@@ -78,15 +78,28 @@ make web-test   # web app: typecheck, lint and tests
 make agent-test # donation agent: lint and tests, no model needed
 ```
 
-## Donation agent
+## Donation assistant (optional)
 
-The LangGraph donation assistant in `agent/` is separate and optional. [agent/README.md](../agent/README.md) has its setup and commands.
+The web app's **Assistant** page is a chat box for the donation agent in `agent/`. It needs a Gemini API key: copy `agent/.env.example` to `agent/.env` and set `GOOGLE_API_KEY` (see [agent/README.md](../agent/README.md#model-access)).
+
+Run the assistant in Docker, next to the API:
+
+```sh
+make agent-up      # builds and starts it on :8090, and the API if needed
+make agent-logs    # follow its logs
+make agent-down    # stop it
+```
+
+Or in a terminal, which is quicker while changing its code: `make agent-down`, then `make agent-serve`. Restart it after each change.
+
+The web app forwards `/agent/...` to port 8090, like `/v1/...` to the API. Without the assistant running, the rest of the app works and the Assistant page says it isn't available. Conversations live in memory, so restarting the assistant ends them.
 
 ## Stopping
 
 | Command | Effect |
 |---|---|
 | Ctrl-C in the `make web-dev` terminal | Stops the web app |
+| `make agent-down` | Stops the assistant |
 | `make api-down` | Stops the API; the database keeps running |
 | `docker compose stop` | Stops the database too; data is kept |
 | `make db-down` | Stops the database and **deletes its data** |

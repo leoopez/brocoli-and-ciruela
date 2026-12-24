@@ -61,7 +61,13 @@ def create_app(
 ) -> FastAPI:
     """`model` and `transport` let tests run without Gemini or the Go API."""
     settings = settings or load_settings()
-    model = model or chat_model(settings.model)
+    if model is None:
+        try:
+            model = chat_model(settings.model)
+        except ValueError as err:
+            if "API key required" not in str(err):
+                raise
+            raise SystemExit("No Gemini API key: set GOOGLE_API_KEY in agent/.env.") from None
     checkpointer = InMemorySaver()  # conversations end when the service restarts
     owners: dict[str, str] = {}  # thread id -> user id
     busy: set[str] = set()
@@ -126,6 +132,10 @@ def create_app(
         finally:
             with lock:
                 busy.discard(thread_id)
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        return {"status": "ok"}
 
     @app.post("/agent/threads")
     def start(body: StartBody, authorization: str | None = Header(default=None)) -> dict:
