@@ -5,6 +5,7 @@ import { catalogApi } from '../api/endpoints'
 import { useAuth } from '../auth/context'
 import { FormError } from '../components/FormError'
 import { formatDistance } from '../lib/format'
+import { locateMe, type Position } from '../lib/geolocation'
 
 export function HomePage() {
   const { user } = useAuth()
@@ -30,7 +31,6 @@ export function HomePage() {
   )
 }
 
-type Position = { lat: number; lng: number }
 type Locate = { state: 'idle' } | { state: 'locating' } | { state: 'error'; message: string } | { state: 'ready'; at: Position }
 
 function NearbyRefuges() {
@@ -44,16 +44,11 @@ function NearbyRefuges() {
   })
 
   function findMe() {
-    if (!('geolocation' in navigator)) {
-      setLocate({ state: 'error', message: 'Your browser cannot share its location.' })
-      return
-    }
     setLocate({ state: 'locating' })
-    navigator.geolocation.getCurrentPosition(
-      // About 100 m of precision is plenty for a 15 km search.
-      (pos) => setLocate({ state: 'ready', at: { lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) } }),
-      () => setLocate({ state: 'error', message: 'Could not get your location. Check that location access is allowed.' }),
-      { timeout: 10_000, maximumAge: 300_000 },
+    // About 100 m of precision is plenty for a 15 km search.
+    locateMe().then(
+      (at) => setLocate({ state: 'ready', at }),
+      (err: Error) => setLocate({ state: 'error', message: err.message }),
     )
   }
 
@@ -99,5 +94,3 @@ function NearbyRefuges() {
     </section>
   )
 }
-
-const round = (n: number) => Math.round(n * 1000) / 1000

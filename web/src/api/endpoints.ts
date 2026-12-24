@@ -1,5 +1,19 @@
 import { api } from './client'
-import type { AuthResponse, Category, List, NearbyRefuge, Role, User } from './types'
+import type {
+  AuthResponse,
+  Category,
+  Condition,
+  Item,
+  List,
+  Match,
+  NearbyNeed,
+  NearbyRefuge,
+  PickupLocation,
+  Role,
+  Size,
+  Species,
+  User,
+} from './types'
 
 export interface SignupInput {
   email: string
@@ -33,4 +47,45 @@ export const catalogApi = {
     if (radiusM !== undefined) params.set('radius_m', String(radiusM))
     return api<List<NearbyRefuge>>(`/v1/refuges/nearby?${params}`, { signal }).then((r) => r.data)
   },
+}
+
+export interface LocationInput {
+  label: string
+  city?: string
+  lat: number
+  lng: number
+}
+
+export interface ItemInput {
+  category: string
+  title: string
+  description?: string
+  species: Species
+  size?: Size
+  condition: Condition
+  quantity: number
+}
+
+export interface NeedsQuery {
+  lat: number
+  lng: number
+  category: string
+  species: Species
+  size: Size | null
+}
+
+/** The owner's own pickup locations, items and offers. All need a session. */
+export const donationsApi = {
+  locations: (signal?: AbortSignal) => api<List<PickupLocation>>('/v1/locations', { signal }).then((r) => r.data),
+  createLocation: (body: LocationInput) => api<PickupLocation>('/v1/locations', { method: 'POST', body }),
+  items: (signal?: AbortSignal) => api<List<Item>>('/v1/items?limit=100', { signal }).then((r) => r.data),
+  createItem: (body: ItemInput) => api<Item>('/v1/items', { method: 'POST', body }),
+  nearbyNeeds: ({ lat, lng, category, species, size }: NeedsQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ lat: String(lat), lng: String(lng), category, species, limit: '50' })
+    if (size) params.set('size', size)
+    return api<List<NearbyNeed>>(`/v1/needs/nearby?${params}`, { signal }).then((r) => r.data)
+  },
+  matches: (signal?: AbortSignal) => api<List<Match>>('/v1/matches?limit=100', { signal }).then((r) => r.data),
+  proposeMatch: (body: { item_id: string; need_id: string }) =>
+    api<Match>('/v1/matches', { method: 'POST', body }),
 }
