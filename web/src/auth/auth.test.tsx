@@ -8,7 +8,10 @@ const authResponse = { user: sampleUser, token: 'bcs_new', expires_at: '2027-01-
 
 describe('auth flows', () => {
   it('sends anonymous visitors from /account to login, then back after logging in', async () => {
-    const fetchMock = mockApi({ 'POST /v1/auth/login': () => ({ status: 200, body: authResponse }) })
+    const fetchMock = mockApi({
+      'POST /v1/auth/login': () => ({ status: 200, body: authResponse }),
+      'GET /v1/locations': () => ({ status: 200, body: { data: [] } }),
+    })
     const { router } = renderApp('/account')
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
@@ -20,7 +23,7 @@ describe('auth flows', () => {
     expect(router.state.location.pathname).toBe('/account')
     expect(session.getToken()).toBe('bcs_new')
     // The login response seeds the user: no extra /v1/me call.
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/v1/me')
   })
 
   it('shows the API message when login fails', async () => {

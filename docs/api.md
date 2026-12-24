@@ -143,6 +143,15 @@ Only `lat` and `lng` are required; `label` defaults to `Home`. The first locatio
 ### `GET /v1/locations`
 Your pickup locations, default first.
 
+### `GET /v1/geocode`
+Places matching a typed address, for owners who don't share their browser's location. Takes `q`, 3 to 200 characters. Saves nothing: send the chosen place to `POST /v1/locations`.
+
+```json
+{"data": [{"name": "Calle de Serrano 1, Madrid, España", "city": "Madrid", "postal_code": "28001", "lat": 40.421, "lng": -3.688}]}
+```
+
+Up to 5 places, best first, with coordinates rounded to about 100 m. An address nothing matches returns an empty list. The lookup uses OpenStreetMap's Nominatim (`GEOCODER_URL`, `GEOCODER_USER_AGENT`), at most one request a second for the whole API, so a busy moment can make it slower. Errors: `400 invalid_body`, `502 geocoder_unavailable` when Nominatim can't answer.
+
 ### `POST /v1/items`
 Lists an item to give away.
 

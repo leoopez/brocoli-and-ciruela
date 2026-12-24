@@ -4,6 +4,7 @@ import type {
   AuthResponse,
   Category,
   Condition,
+  GeocodedPlace,
   Item,
   List,
   Match,
@@ -53,8 +54,10 @@ export const catalogApi = {
 export interface LocationInput {
   label: string
   city?: string
+  postal_code?: string
   lat: number
   lng: number
+  is_default?: boolean
 }
 
 export interface ItemInput {
@@ -79,6 +82,9 @@ export interface NeedsQuery {
 export const donationsApi = {
   locations: (signal?: AbortSignal) => api<List<PickupLocation>>('/v1/locations', { signal }).then((r) => r.data),
   createLocation: (body: LocationInput) => api<PickupLocation>('/v1/locations', { method: 'POST', body }),
+  /** Places matching a typed address, for owners who don't share their location. Saves nothing. */
+  geocode: (address: string, signal?: AbortSignal) =>
+    api<List<GeocodedPlace>>(`/v1/geocode?${new URLSearchParams({ q: address })}`, { signal }).then((r) => r.data),
   items: (signal?: AbortSignal) => api<List<Item>>('/v1/items?limit=100', { signal }).then((r) => r.data),
   createItem: (body: ItemInput) => api<Item>('/v1/items', { method: 'POST', body }),
   nearbyNeeds: ({ lat, lng, category, species, size }: NeedsQuery, signal?: AbortSignal) => {

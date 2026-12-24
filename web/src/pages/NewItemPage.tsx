@@ -3,8 +3,8 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { catalogApi, donationsApi, type ItemInput } from '../api/endpoints'
 import type { Condition, PickupLocation, Size, Species } from '../api/types'
+import { DefaultAddressForm } from '../components/DefaultAddressForm'
 import { FormError } from '../components/FormError'
-import { locateMe } from '../lib/geolocation'
 import { conditionLabels, sizeLabels, speciesLabels } from '../lib/labels'
 
 export function NewItemPage() {
@@ -15,48 +15,9 @@ export function NewItemPage() {
       <h1>List an item</h1>
       {locations.isPending && <p className="muted">Loading…</p>}
       <FormError error={locations.error} />
-      {locations.data?.length === 0 && <PickupLocationForm />}
+      {locations.data?.length === 0 && <DefaultAddressForm heading="First, where can items be picked up?" />}
       {locations.data && locations.data.length > 0 && <ItemForm pickup={locations.data[0]} />}
     </section>
-  )
-}
-
-/** Needed once, before the first item: refuges search by distance to it. */
-function PickupLocationForm() {
-  const queryClient = useQueryClient()
-  const mutation = useMutation({
-    mutationFn: async (input: { label: string; city: string }) => {
-      const at = await locateMe()
-      return donationsApi.createLocation({ label: input.label, city: input.city || undefined, ...at })
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['locations'] }),
-  })
-
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    mutation.mutate({ label: String(form.get('label')).trim(), city: String(form.get('city')).trim() })
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="form">
-      <h2>First, where can items be picked up?</h2>
-      <p className="muted">
-        We save your current location, to about 100 m, and use it to find refuges near you. Only you can see it.
-      </p>
-      <label>
-        Name
-        <input name="label" defaultValue="Home" required maxLength={80} />
-      </label>
-      <label>
-        City <span className="hint">(optional)</span>
-        <input name="city" autoComplete="address-level2" maxLength={80} />
-      </label>
-      <FormError error={mutation.error} />
-      <button type="submit" className="button" disabled={mutation.isPending}>
-        {mutation.isPending ? 'Saving…' : 'Use my current location'}
-      </button>
-    </form>
   )
 }
 

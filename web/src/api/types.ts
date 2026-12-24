@@ -58,6 +58,15 @@ export interface PickupLocation {
   is_default: boolean
 }
 
+/** A match for a typed address, from GET /v1/geocode. */
+export interface GeocodedPlace {
+  name: string
+  city: string
+  postal_code: string
+  lat: number
+  lng: number
+}
+
 export interface Item {
   id: string
   category: string

@@ -32,13 +32,17 @@ type Store interface {
 }
 
 type server struct {
-	store Store
-	log   *slog.Logger
+	store    Store
+	log      *slog.Logger
+	geocoder Geocoder
 }
 
 // New returns the API's root handler.
-func New(st Store, log *slog.Logger) http.Handler {
+func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	s := &server{store: st, log: log}
+	for _, opt := range opts {
+		opt(s)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -54,6 +58,7 @@ func New(st Store, log *slog.Logger) http.Handler {
 
 	mux.HandleFunc("POST /v1/locations", s.requireAuth(s.createLocation))
 	mux.HandleFunc("GET /v1/locations", s.requireAuth(s.listLocations))
+	mux.HandleFunc("GET /v1/geocode", s.requireAuth(s.geocode))
 	mux.HandleFunc("POST /v1/items", s.requireAuth(s.createItem))
 	mux.HandleFunc("GET /v1/items", s.requireAuth(s.listItems))
 	mux.HandleFunc("POST /v1/matches", s.requireAuth(s.proposeMatch))

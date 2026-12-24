@@ -12,12 +12,19 @@ type Config struct {
 	DatabaseURL string
 	Port        string
 	LogLevel    slog.Level
+	// Nominatim server for address search, and the User-Agent to send it.
+	// The public server's policy asks that it name your application.
+	GeocoderURL       string
+	GeocoderUserAgent string
 }
 
 func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		Port:        getenv("PORT", "8080"),
+
+		GeocoderURL:       getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org"),
+		GeocoderUserAgent: getenv("GEOCODER_USER_AGENT", "pet-donations-api/0.1"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")

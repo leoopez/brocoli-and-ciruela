@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/leoopez/brocoli-and-ciruela/internal/config"
+	"github.com/leoopez/brocoli-and-ciruela/internal/geocode"
 	"github.com/leoopez/brocoli-and-ciruela/internal/httpapi"
 	"github.com/leoopez/brocoli-and-ciruela/internal/store"
 )
@@ -40,9 +41,10 @@ func run() error {
 	}
 	defer pool.Close()
 
+	geocoder := geocode.NewNominatim(cfg.GeocoderURL, cfg.GeocoderUserAgent, nil)
 	srv := &http.Server{
 		Addr:              cfg.Addr(),
-		Handler:           httpapi.New(store.New(pool), log),
+		Handler:           httpapi.New(store.New(pool), log, httpapi.WithGeocoder(geocoder)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
