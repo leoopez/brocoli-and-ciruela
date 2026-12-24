@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { AccountPage } from './pages/AccountPage'
+import { AssistantPage } from './pages/AssistantPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { MyItemsPage } from './pages/MyItemsPage'
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'account', element: <AccountPage /> },
           { path: 'items', element: <MyItemsPage /> },
+          { path: 'assistant', element: <AssistantPage /> },
           { path: 'items/new', element: <NewItemPage /> },
           { path: 'items/:itemId/offer', element: <OfferItemPage /> },
         ],

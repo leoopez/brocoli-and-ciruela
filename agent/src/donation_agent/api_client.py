@@ -45,6 +45,9 @@ class ApiClient:
     def ready(self) -> None:
         self._call("GET", "/readyz")
 
+    def me(self) -> dict:
+        return self._call("GET", "/v1/me")["user"]
+
     def login(self, email: str, password: str) -> None:
         body = {"email": email, "password": password}
         self.token = self._call("POST", "/v1/auth/login", json=body)["token"]
