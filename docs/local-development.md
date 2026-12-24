@@ -44,7 +44,9 @@ Don't run `make db-reset` again unless you want a clean database: it deletes all
 
 - **You start logged in.** `make web-dev` logs the browser in as a development owner,
   `dev@example.com` (password `dev-password`), signing it up the first time, with a default
-  address in Mexico City. It needs the API running first. If the API isn't up, the app starts
+  address in Mexico City and 8 mock items listed. Most fit a nearby demo refuge's need, so
+  "Offer to a refuge" can be tried at once. The items are listed again whenever the user has
+  none. It needs the API running first. If the API isn't up, the app starts
   logged out. Logging out, or in as someone else, lasts until the next `make web-dev`.
   `DEV_LOGIN=off make web-dev` turns it off; `DEV_USER_EMAIL` and `DEV_USER_PASSWORD` pick
   another user.
