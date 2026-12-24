@@ -24,10 +24,12 @@ seed:         ## Load development sample data
 
 db-reset: db-down db-up migrate seed  ## Fresh database with sample data
 
-run:          ## Run the API locally against the Compose database
-	DATABASE_URL='$(DATABASE_URL)' go run ./cmd/api
+DEMO_USERS ?= 100
 
-api-up:       ## Build and start the API in Docker on :8080 (rebuilds on code changes)
+run:          ## Run the API locally against the Compose database, with DEMO_USERS demo owners
+	DATABASE_URL='$(DATABASE_URL)' DEMO_USERS=$(DEMO_USERS) go run ./cmd/api
+
+api-up:       ## Build and start the API in Docker on :8080, with demo owners (rebuilds on code changes)
 	$(COMPOSE) --profile app up -d --build --wait api
 
 api-down:     ## Stop and remove the API container; the database keeps running
