@@ -44,8 +44,11 @@ func run() error {
 
 	geocoder := geocode.NewNominatim(cfg.GeocoderURL, cfg.GeocoderUserAgent, nil)
 	srv := &http.Server{
-		Addr:              cfg.Addr(),
-		Handler:           httpapi.New(store.New(pool), log, httpapi.LogPayloads(cfg.LogPayloads, cfg.LogPayloadMaxBytes)),
+		Addr: cfg.Addr(),
+		Handler: httpapi.New(store.New(pool), log,
+			httpapi.LogPayloads(cfg.LogPayloads, cfg.LogPayloadMaxBytes),
+			httpapi.WithGeocoder(geocoder),
+		),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

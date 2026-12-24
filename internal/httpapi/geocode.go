@@ -20,9 +20,6 @@ type Geocoder interface {
 	Search(ctx context.Context, address string, limit int) ([]geocode.Place, error)
 }
 
-// Option changes how New's handler behaves.
-type Option func(*server)
-
 // WithGeocoder enables GET /v1/geocode. Without it, the route answers 503.
 func WithGeocoder(g Geocoder) Option {
 	return func(s *server) { s.geocoder = g }
@@ -45,7 +42,7 @@ func (s *server) geocode(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	places, err := s.geocoder.Search(ctx, q, geocodeLimit)
 	if errors.Is(err, geocode.ErrUnavailable) || errors.Is(err, context.DeadlineExceeded) {
-		s.log.Warn("geocoder failed", "err", err)
+		s.log.WarnContext(r.Context(), "geocoder failed", "err", err)
 		writeError(w, http.StatusBadGateway, "geocoder_unavailable", "address search is not available right now, try again in a moment")
 		return
 	}

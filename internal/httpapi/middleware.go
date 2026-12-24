@@ -12,6 +12,13 @@ import (
 // TraceIDHeader tells the caller which trace its request was logged under.
 const TraceIDHeader = "X-Trace-Id"
 
+// privatePaths are routes whose query and payloads are never logged, since
+// they are someone's home address.
+var privatePaths = map[string]bool{"/v1/geocode": true}
+
+// omitted stands in for what a private route's log leaves out.
+const omitted = "[omitted: private]"
+
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -68,10 +75,17 @@ func (s *server) observe(next http.Handler) http.Handler {
 				"user_agent", r.UserAgent(),
 			),
 		}
-		if r.URL.RawQuery != "" {
+		private := privatePaths[r.URL.Path]
+		switch {
+		case r.URL.RawQuery == "":
+		case private:
+			attrs = append(attrs, "query", omitted)
+		default:
 			attrs = append(attrs, "query", r.URL.RawQuery)
 		}
-		if s.payloads {
+		if s.payloads && private {
+			attrs = append(attrs, "request_body", omitted, "response_body", omitted)
+		} else if s.payloads {
 			// Read what the handler left, so a request turned away before its
 			// body was read is still logged with it.
 			_, _ = io.Copy(io.Discard, io.LimitReader(body, telemetry.CaptureLimit+1))

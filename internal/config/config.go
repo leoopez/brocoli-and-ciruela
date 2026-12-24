@@ -13,14 +13,14 @@ type Config struct {
 	DatabaseURL string
 	Port        string
 	LogLevel    slog.Level
-	// Nominatim server for address search, and the User-Agent to send it.
-	// The public server's policy asks that it name your application.
-	GeocoderURL       string
-	GeocoderUserAgent string
 	// LogPayloads logs request and response bodies, secrets removed, up to
 	// LogPayloadMaxBytes each.
 	LogPayloads        bool
 	LogPayloadMaxBytes int
+	// Nominatim server for address search, and the User-Agent to send it.
+	// The public server's policy asks that it name your application.
+	GeocoderURL       string
+	GeocoderUserAgent string
 }
 
 func Load() (Config, error) {

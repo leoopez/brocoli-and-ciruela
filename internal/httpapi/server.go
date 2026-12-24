@@ -36,6 +36,7 @@ type server struct {
 	log        *slog.Logger
 	payloads   bool
 	payloadMax int
+	geocoder   Geocoder
 }
 
 // Option changes how New's handler behaves.
