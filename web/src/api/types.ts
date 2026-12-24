@@ -39,3 +39,63 @@ export interface NearbyRefuge {
 export interface List<T> {
   data: T[]
 }
+
+export type Species = 'dog' | 'cat' | 'bird' | 'small_mammal' | 'reptile' | 'fish' | 'other' | 'any'
+export type Size = 'xs' | 's' | 'm' | 'l' | 'xl' | 'one_size'
+export type Condition = 'new' | 'like_new' | 'good' | 'fair'
+export type ItemStatus = 'available' | 'reserved' | 'donated' | 'withdrawn'
+export type MatchStatus = 'proposed' | 'accepted' | 'declined' | 'scheduled' | 'completed' | 'cancelled'
+export type Urgency = 'low' | 'normal' | 'high'
+
+/** A pickup location. Exact coordinates are only ever shown to their owner. */
+export interface PickupLocation {
+  id: string
+  label: string
+  city: string | null
+  postal_code: string | null
+  lat: number
+  lng: number
+  is_default: boolean
+}
+
+export interface Item {
+  id: string
+  category: string
+  title: string
+  description: string | null
+  species: Species
+  size: Size | null
+  condition: Condition
+  quantity: number
+  status: ItemStatus
+  pickup_location_id: string | null
+  created_at: string
+}
+
+export interface NearbyNeed {
+  id: string
+  title: string
+  description: string | null
+  category: string
+  species: Species
+  size: Size | null // null: any size
+  urgency: Urgency
+  still_needed: number
+  refuge_id: string
+  refuge_name: string
+  refuge_verified: boolean
+  distance_m: number
+}
+
+export interface Match {
+  id: string
+  status: MatchStatus
+  quantity: number
+  item_id: string
+  item_title: string
+  need_id: string | null
+  need_title: string | null
+  refuge_id: string
+  refuge_name: string
+  created_at: string
+}

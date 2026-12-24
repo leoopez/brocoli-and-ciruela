@@ -33,6 +33,7 @@ In development Vite forwards every `/v1/...` request to the API at `http://local
 | `src/auth/` | `AuthProvider` and `useAuth()`, and `RequireAuth`, a route guard that sends anonymous visitors to `/login` |
 | `src/pages/` | One component per route. Routes are listed in `src/routes.tsx`. |
 | `src/components/` | Shared pieces: layout, form errors |
+| `src/lib/` | Helpers: distance formatting, browser location, words for the API's enum values |
 | `src/test/` | Test setup, `renderApp()` and `mockApi()` helpers |
 
 ## Conventions
