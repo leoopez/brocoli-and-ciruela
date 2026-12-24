@@ -164,6 +164,10 @@ def test_rejects_bad_messages(go_api, body):
     assert (response.status_code, response.json()["error"]["code"]) == (400, "invalid_body")
 
 
+def test_health_check(go_api):
+    assert client(go_api).get("/healthz").json() == {"status": "ok"}
+
+
 def test_unknown_paths_use_the_error_format(go_api):
     response = client(go_api).get("/agent/nope")
     assert (response.status_code, response.json()["error"]["code"]) == (404, "not_found")
