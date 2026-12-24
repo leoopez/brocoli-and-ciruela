@@ -12,7 +12,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/leoopez/brocoli-and-ciruela/internal/config"
+	"github.com/leoopez/brocoli-and-ciruela/internal/demo"
 	"github.com/leoopez/brocoli-and-ciruela/internal/geocode"
 	"github.com/leoopez/brocoli-and-ciruela/internal/httpapi"
 	"github.com/leoopez/brocoli-and-ciruela/internal/store"
@@ -41,6 +44,10 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
+
+	if cfg.DemoUsers > 0 {
+		seedDemo(ctx, log, pool, cfg)
+	}
 
 	geocoder := geocode.NewNominatim(cfg.GeocoderURL, cfg.GeocoderUserAgent, nil)
 	srv := &http.Server{
@@ -77,4 +84,19 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// seedDemo makes sure the demo owners exist. A failure is logged, not fatal:
+// the API is still useful without them.
+func seedDemo(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool, cfg config.Config) {
+	start := time.Now()
+	res, err := demo.Seed(ctx, pool, demo.Areas[cfg.DemoArea], cfg.DemoUsers)
+	if err != nil {
+		log.Error("demo data not seeded", "err", err)
+		return
+	}
+	log.Info("demo data ready", "area", cfg.DemoArea, "owners", cfg.DemoUsers,
+		"added_owners", res.Owners, "added_items", res.Items,
+		"added_refuges", res.Refuges, "added_needs", res.Needs,
+		"duration_ms", time.Since(start).Milliseconds())
 }

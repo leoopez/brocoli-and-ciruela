@@ -51,6 +51,28 @@ Don't run `make db-reset` again unless you want a clean database: it deletes all
      VALUES ('Test Refuge', 'My city', 'ES', ST_SetSRID(ST_MakePoint(<lng>, <lat>), 4326)::geography, now());"
   ```
 
+## Demo data in Mexico City
+
+Each time the API starts, `make api-up` or `make run`, it makes sure Mexico City has
+100 made-up owners. They're spread across 20 neighbourhoods, each with a home address and
+1 to 4 items listed. Five demo refuges, with needs, are added too. It only adds what is
+missing, so a restart never duplicates anything. The API logs `demo data ready` with what
+it added.
+
+- **See it:** after you log in, open the home page, and give the browser a Mexico City
+  location (in Chrome: DevTools → More tools → Sensors → Location, for example
+  19.419, -99.162). Or save a Mexico City default address on the Account page.
+- **More or fewer owners:** `DEMO_USERS=300 make run`, or `DEMO_USERS=300 make api-up`.
+  Raising the number adds only the new owners. Lowering it removes nobody.
+- **Off:** `DEMO_USERS=0`. It's off by default outside `make run` and Docker Compose, so
+  production never gets demo data.
+- **Remove it:** `make db-reset`, or delete the users whose email starts with
+  `demo-mexico-city-` (their locations and items go with them).
+
+Demo owners have no password, so nobody can log in as them. The data lives in
+[internal/demo](../internal/demo), where another city can be added to `Areas` and picked
+with `DEMO_AREA`.
+
 ## Working on the code
 
 **Frontend:** edit files in `web/src`. The browser updates on save.
