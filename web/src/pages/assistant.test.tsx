@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { session } from '../api/session'
 import type { AssistantTurn } from '../api/types'
 import { mockApi, renderApp, sampleUser } from '../test/utils'
@@ -137,6 +137,25 @@ describe('assistant', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start over' }))
     expect(screen.getByRole('textbox')).toBeEnabled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('can be left when scrolling returns a value', async () => {
+    // Some browsers' scrollIntoView returns a Promise. An effect that returns it
+    // makes React call it as a cleanup function when the page goes away.
+    Element.prototype.scrollIntoView = vi.fn(() => Promise.resolve()) as unknown as Element['scrollIntoView']
+    onTestFinished(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+    mockApi({
+      ...me,
+      'GET /v1/items': () => ({ status: 200, body: { data: [] } }),
+      'GET /v1/matches': () => ({ status: 200, body: { data: [] } }),
+    })
+    renderApp('/assistant')
+
+    await screen.findByRole('heading', { name: 'Donation assistant' })
+    await userEvent.click(screen.getByRole('link', { name: 'My items' }))
+    expect(await screen.findByRole('heading', { name: 'My items' })).toBeInTheDocument()
   })
 
   it('is in the menu for owners', async () => {

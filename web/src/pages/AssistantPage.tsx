@@ -47,7 +47,11 @@ export function AssistantPage() {
     onError: (error) => add({ from: 'assistant', error }),
   })
 
-  useEffect(() => endRef.current?.scrollIntoView?.({ block: 'nearest' }), [entries, send.isPending])
+  // Braces matter: an effect may only return a cleanup function, and some browsers'
+  // scrollIntoView returns a Promise.
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [entries, send.isPending])
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
