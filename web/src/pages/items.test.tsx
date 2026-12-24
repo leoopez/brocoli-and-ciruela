@@ -77,7 +77,9 @@ describe('listing an item', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Use my current location' }))
 
     expect(await screen.findByText('Picked up from Home, Madrid.')).toBeInTheDocument()
-    expect(sent(fetchMock, 'POST /v1/locations')?.body).toEqual({ label: 'Home', city: 'Madrid', lat: 40.441, lng: -3.689 })
+    expect(sent(fetchMock, 'POST /v1/locations')?.body).toEqual({
+      label: 'Home', city: 'Madrid', lat: 40.441, lng: -3.689, is_default: true,
+    })
   })
 
   it('creates the item, then shows where to offer it', async () => {

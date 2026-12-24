@@ -1,6 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { donationsApi } from '../api/endpoints'
 import type { Role } from '../api/types'
 import { useAuth } from '../auth/context'
+import { DefaultAddressForm } from '../components/DefaultAddressForm'
+import { FormError } from '../components/FormError'
 
 const roleLabels: Record<Role, string> = {
   owner: 'Pet owner',
@@ -32,9 +37,40 @@ export function AccountPage() {
         <dt>Member since</dt>
         <dd>{new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'long' })}</dd>
       </dl>
+      {user.role === 'owner' && <DefaultAddress />}
       <button type="button" className="button button-secondary" onClick={onLogout}>
         Log out
       </button>
     </section>
+  )
+}
+
+/** Where items are picked up from, and refuges searched from when location access is off. */
+function DefaultAddress() {
+  const locations = useQuery({ queryKey: ['locations'], queryFn: ({ signal }) => donationsApi.locations(signal) })
+  const [changing, setChanging] = useState(false)
+  const current = locations.data?.find((l) => l.is_default) ?? locations.data?.[0]
+
+  if (locations.isPending) return <p className="muted">Loading your address…</p>
+  if (locations.error) return <FormError error={locations.error} />
+  if (!current || changing) {
+    return (
+      <DefaultAddressForm
+        heading={current ? 'Change your default address' : 'Add a default address'}
+        onSaved={() => setChanging(false)}
+      />
+    )
+  }
+  return (
+    <dl className="details">
+      <dt>Default address</dt>
+      <dd>
+        {current.label}
+        {current.city && `, ${current.city}`}{' '}
+        <button type="button" className="button button-secondary button-small" onClick={() => setChanging(true)}>
+          Change
+        </button>
+      </dd>
+    </dl>
   )
 }

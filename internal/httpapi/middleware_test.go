@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/leoopez/brocoli-and-ciruela/internal/geocode"
 	"github.com/leoopez/brocoli-and-ciruela/internal/telemetry"
 )
 
@@ -84,5 +85,20 @@ func TestRequestLogWithoutPayloads(t *testing.T) {
 	_, entry := logged(t, &fakeStore{}, req, LogPayloads(false, 0))
 	if _, ok := entry["request_body"]; ok {
 		t.Fatalf("payload logged: %v", entry)
+	}
+}
+
+func TestRequestLogLeavesOutAddresses(t *testing.T) {
+	g := &fakeGeocoder{places: []geocode.Place{{Name: "Calle de Serrano 1, Madrid", Lat: 40.4, Lng: -3.7}}}
+	req := httptest.NewRequest(http.MethodGet, "/v1/geocode?q=Calle+de+Serrano+1", nil)
+	req.Header.Set("Authorization", "Bearer tok")
+
+	_, entry := logged(t, loggedInStore{}, req, WithGeocoder(g))
+
+	if line, _ := json.Marshal(entry); strings.Contains(string(line), "Serrano") {
+		t.Fatalf("address logged: %s", line)
+	}
+	if entry["query"] != omitted || entry["response_body"] != omitted || entry["status"] != float64(200) {
+		t.Fatalf("entry: %v", entry)
 	}
 }

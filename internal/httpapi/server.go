@@ -36,6 +36,7 @@ type server struct {
 	log        *slog.Logger
 	payloads   bool
 	payloadMax int
+	geocoder   Geocoder
 }
 
 // Option changes how New's handler behaves.
@@ -70,6 +71,7 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 
 	mux.HandleFunc("POST /v1/locations", s.requireAuth(s.createLocation))
 	mux.HandleFunc("GET /v1/locations", s.requireAuth(s.listLocations))
+	mux.HandleFunc("GET /v1/geocode", s.requireAuth(s.geocode))
 	mux.HandleFunc("POST /v1/items", s.requireAuth(s.createItem))
 	mux.HandleFunc("GET /v1/items", s.requireAuth(s.listItems))
 	mux.HandleFunc("POST /v1/matches", s.requireAuth(s.proposeMatch))

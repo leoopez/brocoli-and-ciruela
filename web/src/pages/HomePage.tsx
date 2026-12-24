@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { catalogApi } from '../api/endpoints'
+import { catalogApi, donationsApi } from '../api/endpoints'
+import type { PickupLocation } from '../api/types'
 import { useAuth } from '../auth/context'
 import { FormError } from '../components/FormError'
 import { formatDistance } from '../lib/format'
@@ -31,11 +32,26 @@ export function HomePage() {
   )
 }
 
-type Locate = { state: 'idle' } | { state: 'locating' } | { state: 'error'; message: string } | { state: 'ready'; at: Position }
+type Locate =
+  | { state: 'idle' }
+  | { state: 'locating' }
+  | { state: 'error'; message: string }
+  | { state: 'ready'; at: Position; saved?: PickupLocation }
 
 function NearbyRefuges() {
+  const { user } = useAuth()
   const [locate, setLocate] = useState<Locate>({ state: 'idle' })
   const at = locate.state === 'ready' ? locate.at : null
+
+  // A logged-in owner's default address, for when the browser's location is off.
+  const locations = useQuery({
+    queryKey: ['locations'],
+    queryFn: ({ signal }) => donationsApi.locations(signal),
+    enabled: user?.role === 'owner',
+  })
+  const saved = locations.data?.find((l) => l.is_default) ?? locations.data?.[0]
+  const searchFrom = (address: PickupLocation) =>
+    setLocate({ state: 'ready', at: { lat: address.lat, lng: address.lng }, saved: address })
 
   const refuges = useQuery({
     queryKey: ['refuges', 'nearby', at],
@@ -48,7 +64,7 @@ function NearbyRefuges() {
     // About 100 m of precision is plenty for a 15 km search.
     locateMe().then(
       (at) => setLocate({ state: 'ready', at }),
-      (err: Error) => setLocate({ state: 'error', message: err.message }),
+      (err: Error) => (saved ? searchFrom(saved) : setLocate({ state: 'error', message: err.message })),
     )
   }
 
@@ -58,15 +74,33 @@ function NearbyRefuges() {
       {locate.state !== 'ready' && (
         <>
           <p className="muted">We use your location once, to find refuges within 15 km. It is not saved.</p>
-          <button type="button" className="button" onClick={findMe} disabled={locate.state === 'locating'}>
-            {locate.state === 'locating' ? 'Finding you…' : 'Use my location'}
-          </button>
+          <div className="actions">
+            <button type="button" className="button" onClick={findMe} disabled={locate.state === 'locating'}>
+              {locate.state === 'locating' ? 'Finding you…' : 'Use my location'}
+            </button>
+            {saved && (
+              <button type="button" className="button button-secondary" onClick={() => searchFrom(saved)}>
+                Use my address ({saved.label})
+              </button>
+            )}
+          </div>
           {locate.state === 'error' && (
             <p className="form-error" role="alert">
               {locate.message}
+              {user?.role === 'owner' && (
+                <>
+                  {' '}
+                  Or <Link to="/account">add a default address</Link> to search from.
+                </>
+              )}
             </p>
           )}
         </>
+      )}
+      {locate.state === 'ready' && locate.saved && (
+        <p className="muted">
+          Near your address “{locate.saved.label}”{locate.saved.city && `, ${locate.saved.city}`}.
+        </p>
       )}
 
       {at && refuges.isPending && <p className="muted">Searching…</p>}

@@ -53,6 +53,9 @@ Payloads are logged with secrets removed: the value of any field whose name cont
 JSON, or over 64 KiB, is replaced by a placeholder, since it can't be checked for
 secrets. The rest is cut to `LOG_PAYLOAD_MAX_BYTES`.
 
+Address search (`GET /v1/geocode`) is never logged with its query or payloads: they are
+someone's home address.
+
 Payloads still hold personal data the owner typed, such as chat messages and pickup
 coordinates, and the user's email is on every line. Keep logs where only the team can
 read them, or set `LOG_PAYLOADS=false`.
