@@ -15,6 +15,10 @@ class Settings:
     api_url: str
     dev_email: str
     dev_password: str
+    log_level: str = "INFO"
+    # Log payloads (secrets removed) up to log_payload_max_bytes each.
+    log_payloads: bool = True
+    log_payload_max_bytes: int = 4096
 
 
 def load_settings() -> Settings:
@@ -26,4 +30,7 @@ def load_settings() -> Settings:
         api_url=os.getenv("API_URL", "http://localhost:8080"),
         dev_email=os.getenv("DEV_EMAIL", "agent-dev@example.com"),
         dev_password=os.getenv("DEV_PASSWORD", "practice-only"),
+        log_level=os.getenv("LOG_LEVEL", "INFO"),
+        log_payloads=os.getenv("LOG_PAYLOADS", "true").strip().lower() in ("1", "true", "yes"),
+        log_payload_max_bytes=int(os.getenv("LOG_PAYLOAD_MAX_BYTES", "4096")),
     )

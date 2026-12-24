@@ -64,7 +64,7 @@ agent-install: ## Create agent/.venv with Python and the agent's dependencies
 	cd agent && uv sync
 
 agent-serve:  ## Run the assistant in this terminal on :8090 instead of Docker (needs the API)
-	cd agent && uv run uvicorn --factory donation_agent.server:create_app --port 8090
+	cd agent && uv run uvicorn --factory donation_agent.server:create_app --port 8090 --no-access-log
 
 agent-up:     ## Build and start the assistant in Docker on :8090, with the API (needs a key in agent/.env)
 	$(COMPOSE) --profile app up -d --build --wait agent

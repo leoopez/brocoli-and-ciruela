@@ -17,4 +17,4 @@ ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8090
 HEALTHCHECK --interval=5s --timeout=3s --retries=10 \
   CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz')"]
-CMD ["uvicorn", "--factory", "donation_agent.server:create_app", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["uvicorn", "--factory", "donation_agent.server:create_app", "--host", "0.0.0.0", "--port", "8090", "--no-access-log"]

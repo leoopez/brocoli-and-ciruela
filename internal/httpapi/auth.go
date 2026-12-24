@@ -11,6 +11,7 @@ import (
 
 	"github.com/leoopez/brocoli-and-ciruela/internal/auth"
 	"github.com/leoopez/brocoli-and-ciruela/internal/store"
+	"github.com/leoopez/brocoli-and-ciruela/internal/telemetry"
 )
 
 const (
@@ -132,6 +133,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, status int
 		s.internalError(w, r, err)
 		return
 	}
+	setLogUser(r, user)
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, status, authResponse{User: user, Token: token, ExpiresAt: expiresAt})
 }
@@ -180,9 +182,15 @@ func (s *server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			s.internalError(w, r, err)
 			return
 		}
+		setLogUser(r, user)
 		ctx := context.WithValue(r.Context(), sessionKey{}, session{user: user, tokenHash: hash})
 		next(w, r.WithContext(ctx))
 	}
+}
+
+// setLogUser makes the request's logs say who it acts as.
+func setLogUser(r *http.Request, user store.User) {
+	telemetry.SetUser(r.Context(), telemetry.User{ID: user.ID, Email: user.Email, Role: user.Role})
 }
 
 func bearerToken(r *http.Request) (string, bool) {

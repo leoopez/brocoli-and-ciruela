@@ -16,6 +16,7 @@ import (
 	"github.com/leoopez/brocoli-and-ciruela/internal/geocode"
 	"github.com/leoopez/brocoli-and-ciruela/internal/httpapi"
 	"github.com/leoopez/brocoli-and-ciruela/internal/store"
+	"github.com/leoopez/brocoli-and-ciruela/internal/telemetry"
 )
 
 func main() {
@@ -30,7 +31,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	log := slog.New(telemetry.NewHandler(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -44,7 +45,7 @@ func run() error {
 	geocoder := geocode.NewNominatim(cfg.GeocoderURL, cfg.GeocoderUserAgent, nil)
 	srv := &http.Server{
 		Addr:              cfg.Addr(),
-		Handler:           httpapi.New(store.New(pool), log, httpapi.WithGeocoder(geocoder)),
+		Handler:           httpapi.New(store.New(pool), log, httpapi.LogPayloads(cfg.LogPayloads, cfg.LogPayloadMaxBytes)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

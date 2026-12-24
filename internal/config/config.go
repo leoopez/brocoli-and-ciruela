@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 )
 
 type Config struct {
@@ -16,6 +17,10 @@ type Config struct {
 	// The public server's policy asks that it name your application.
 	GeocoderURL       string
 	GeocoderUserAgent string
+	// LogPayloads logs request and response bodies, secrets removed, up to
+	// LogPayloadMaxBytes each.
+	LogPayloads        bool
+	LogPayloadMaxBytes int
 }
 
 func Load() (Config, error) {
@@ -29,8 +34,15 @@ func Load() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")
 	}
-	if err := cfg.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
+	var err error
+	if err = cfg.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
 		return Config{}, fmt.Errorf("LOG_LEVEL: %w", err)
+	}
+	if cfg.LogPayloads, err = strconv.ParseBool(getenv("LOG_PAYLOADS", "true")); err != nil {
+		return Config{}, fmt.Errorf("LOG_PAYLOADS: %w", err)
+	}
+	if cfg.LogPayloadMaxBytes, err = strconv.Atoi(getenv("LOG_PAYLOAD_MAX_BYTES", "4096")); err != nil || cfg.LogPayloadMaxBytes < 1 {
+		return Config{}, fmt.Errorf("LOG_PAYLOAD_MAX_BYTES must be a positive number")
 	}
 	return cfg, nil
 }

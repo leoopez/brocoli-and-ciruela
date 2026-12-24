@@ -59,6 +59,6 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 }
 
 func (s *server) internalError(w http.ResponseWriter, r *http.Request, err error) {
-	s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+	s.log.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
 	writeError(w, http.StatusInternalServerError, "internal", "something went wrong")
 }
