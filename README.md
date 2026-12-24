@@ -31,6 +31,7 @@ Early stage. In place so far:
 
 - the database schema ([docs/database.md](docs/database.md))
 - the Go API, with sign-up, login and nearby refuges ([docs/api.md](docs/api.md))
+- logging and tracing across the web app, the assistant and the API ([docs/logging.md](docs/logging.md))
 - a React web app with login, sign-up, an account page, a nearby-refuges search, and pages for owners to list items and offer them to refuges ([web/README.md](web/README.md))
 - a donation assistant built with LangGraph, command line only for now ([agent/README.md](agent/README.md))
 

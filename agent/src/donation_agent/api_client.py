@@ -4,6 +4,10 @@ from typing import Any
 
 import httpx
 
+from donation_agent import telemetry
+
+USER_AGENT = "donation-agent/0.1"
+
 
 class ApiError(Exception):
     """An error answer from the API. `code` is stable; see docs/api.md."""
@@ -26,15 +30,34 @@ class ApiClient:
         self.token = token
 
     def _call(self, method: str, path: str, **kwargs: Any) -> Any:
-        headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
-        try:
-            res = self._http.request(method, path, headers=headers, **kwargs)
-        except httpx.TransportError as err:
-            raise ApiError(0, "unreachable", f"cannot reach the API: {err}") from err
-        try:
-            body = res.json()
-        except ValueError:
-            body = None
+        """One request, in a span of its own that the Go API continues. An error
+        answer is logged with its status, not as a failed span: it's an answer."""
+        with telemetry.span(
+            "go_api",
+            method=method,
+            path=path,
+            params=telemetry.payload(kwargs.get("params")),
+            request_body=telemetry.payload(kwargs.get("json")),
+        ) as attrs:
+            current = telemetry.current_span()
+            assert current is not None
+            headers = {"User-Agent": USER_AGENT, telemetry.HEADER: current.traceparent()}
+            if self.token:
+                headers["Authorization"] = f"Bearer {self.token}"
+            try:
+                res = self._http.request(method, path, headers=headers, **kwargs)
+            except httpx.TransportError as err:
+                raise ApiError(0, "unreachable", f"cannot reach the API: {err}") from err
+            try:
+                body = res.json()
+            except ValueError:
+                body = None
+            attrs["http_status"] = res.status_code
+            attrs["response_body"] = telemetry.payload(body)
+        return self._answer(res, body)
+
+    @staticmethod
+    def _answer(res: httpx.Response, body: Any) -> Any:
         if res.is_error:
             error = body.get("error", {}) if isinstance(body, dict) else {}
             raise ApiError(

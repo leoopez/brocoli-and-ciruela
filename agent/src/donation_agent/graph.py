@@ -6,13 +6,15 @@ the nodes that pause do nothing else, and the nodes that change data never pause
 """
 
 from collections.abc import Callable
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 
+from donation_agent import telemetry
 from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.schemas import Extraction
 
@@ -71,6 +73,19 @@ def best_need(api: ApiClient, home: dict, item: dict) -> dict | None:
     # Without a size filter the API also returns needs that name a size, but it
     # would refuse an offer of an item whose size we don't know.
     return next((need for need in needs if need["size"] in (None, item["size"])), None)
+
+
+def traced(name: str, node: Callable[[State], State]) -> Callable[[Any], State]:
+    """The node in a span of its own, logged with the state changes it returns. A node
+    that pauses with interrupt() ends its span as interrupted."""
+
+    def run(state):  # no annotation: LangGraph would read it as the node's input schema
+        with telemetry.span(f"node.{name}", expected=(GraphBubbleUp,)) as attrs:
+            update = node(state)
+            attrs["output"] = telemetry.payload(update)
+            return update
+
+    return run
 
 
 def build_graph(
@@ -171,13 +186,13 @@ def build_graph(
         return {"proposals": proposals}
 
     graph = StateGraph(State)
-    graph.add_node("extract", extract_items)
-    graph.add_node("ask_missing", ask_missing)
-    graph.add_node("find_needs", find_needs)
-    graph.add_node("draft", draft)
-    graph.add_node("approve", approve)
-    graph.add_node("create_item", create_item)
-    graph.add_node("offer", offer)
+    graph.add_node("extract", traced("extract", extract_items))
+    graph.add_node("ask_missing", traced("ask_missing", ask_missing))
+    graph.add_node("find_needs", traced("find_needs", find_needs))
+    graph.add_node("draft", traced("draft", draft))
+    graph.add_node("approve", traced("approve", approve))
+    graph.add_node("create_item", traced("create_item", create_item))
+    graph.add_node("offer", traced("offer", offer))
 
     graph.add_edge(START, "extract")
     graph.add_conditional_edges("extract", after_extract, ["ask_missing", "find_needs", END])

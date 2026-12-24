@@ -3,6 +3,7 @@
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from donation_agent import telemetry
 from donation_agent.answers import ModelAnswerError, check_complete
 from donation_agent.schemas import Extraction
 
@@ -32,8 +33,13 @@ def extract(model: BaseChatModel, message: str) -> Extraction:
     # include_raw keeps the reply itself, to see why it ended, and doesn't raise when
     # the answer can't be parsed.
     structured = model.with_structured_output(Extraction, include_raw=True)
-    result = structured.invoke([SystemMessage(SYSTEM), HumanMessage(message)])
-    check_complete(result["raw"])
-    if result["parsing_error"] or result["parsed"] is None:
-        raise ModelAnswerError("the model's answer did not match the schema")
-    return result["parsed"]
+    with telemetry.span(
+        "model.extract", model=telemetry.model_name(model), input=telemetry.payload(message)
+    ) as attrs:
+        result = structured.invoke([SystemMessage(SYSTEM), HumanMessage(message)])
+        attrs |= telemetry.model_reply(result["raw"])
+        check_complete(result["raw"])
+        if result["parsing_error"] or result["parsed"] is None:
+            raise ModelAnswerError("the model's answer did not match the schema")
+        attrs["output"] = telemetry.payload(result["parsed"].model_dump())
+        return result["parsed"]
