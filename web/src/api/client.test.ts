@@ -23,6 +23,19 @@ describe('api', () => {
     expect(init.headers).toMatchObject({ Authorization: 'Bearer bcs_abc', 'Content-Type': 'application/json' })
   })
 
+  it('starts a trace for each request', async () => {
+    const fetchMock = respond(500, { error: { code: 'internal', message: 'boom' } })
+    const err = await api('/v1/x').catch((e: unknown) => e)
+    await api('/v1/x').catch(() => {})
+
+    const sent = fetchMock.mock.calls.map(
+      (call) => ((call as unknown as [string, RequestInit])[1].headers as Record<string, string>).traceparent,
+    )
+    expect(sent[0]).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/)
+    expect(sent[0].slice(3, 35)).not.toBe(sent[1].slice(3, 35))
+    expect(err).toMatchObject({ traceId: sent[0].slice(3, 35) })
+  })
+
   it('omits Authorization when logged out', async () => {
     const fetchMock = respond(200, {})
     await api('/v1/x')

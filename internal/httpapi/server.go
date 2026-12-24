@@ -32,13 +32,29 @@ type Store interface {
 }
 
 type server struct {
-	store Store
-	log   *slog.Logger
+	store      Store
+	log        *slog.Logger
+	payloads   bool
+	payloadMax int
 }
 
-// New returns the API's root handler.
-func New(st Store, log *slog.Logger) http.Handler {
-	s := &server{store: st, log: log}
+// Option changes how New's handler behaves.
+type Option func(*server)
+
+// LogPayloads sets whether request and response bodies are logged, with
+// secrets removed, and how many bytes of each at most. They are by default,
+// up to 4 KiB.
+func LogPayloads(enabled bool, maxBytes int) Option {
+	return func(s *server) { s.payloads, s.payloadMax = enabled, maxBytes }
+}
+
+// New returns the API's root handler. Pass it a logger built on
+// telemetry.NewHandler for log lines to carry the trace and user.
+func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
+	s := &server{store: st, log: log, payloads: true, payloadMax: 4 << 10}
+	for _, opt := range opts {
+		opt(s)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
@@ -59,7 +75,7 @@ func New(st Store, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /v1/matches", s.requireAuth(s.proposeMatch))
 	mux.HandleFunc("GET /v1/matches", s.requireAuth(s.listMatches))
 
-	return s.recoverPanics(s.logRequests(mux))
+	return s.observe(s.recoverPanics(mux))
 }
 
 func (s *server) healthz(w http.ResponseWriter, _ *http.Request) {
@@ -70,7 +86,7 @@ func (s *server) readyz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if err := s.store.Ping(ctx); err != nil {
-		s.log.Warn("readiness check failed", "err", err)
+		s.log.WarnContext(r.Context(), "readiness check failed", "err", err)
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "database is not reachable")
 		return
 	}

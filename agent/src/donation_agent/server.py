@@ -25,6 +25,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field, StrictBool, StrictStr
 from starlette.exceptions import HTTPException
 
+from donation_agent import telemetry
 from donation_agent.answers import ModelAnswerError
 from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.config import Settings, load_settings
@@ -61,6 +62,9 @@ def create_app(
 ) -> FastAPI:
     """`model` and `transport` let tests run without Gemini or the Go API."""
     settings = settings or load_settings()
+    telemetry.setup_logging(
+        settings.log_level, settings.log_payloads, settings.log_payload_max_bytes
+    )
     if model is None:
         try:
             model = chat_model(settings.model)
@@ -74,6 +78,7 @@ def create_app(
     lock = threading.Lock()
 
     app = FastAPI(title="Donation assistant", docs_url=None, redoc_url=None)
+    app.add_middleware(telemetry.TraceMiddleware)
 
     @app.exception_handler(ServiceError)
     def service_error(_: Request, err: ServiceError) -> JSONResponse:
@@ -98,6 +103,9 @@ def create_app(
             user = api.me()
         except ApiError as err:
             raise api_failure(err) from err
+        telemetry.annotate(
+            user={"id": user["id"], "email": user.get("email"), "role": user.get("role")}
+        )
         return api, user["id"]
 
     def run(api: ApiClient, thread_id: str, graph_input: Any) -> dict:
@@ -108,6 +116,7 @@ def create_app(
             checkpointer,
         )
         config = {"configurable": {"thread_id": thread_id}}
+        telemetry.annotate(thread_id=thread_id)
         with lock:
             if thread_id in busy:
                 raise ServiceError(
