@@ -42,7 +42,14 @@ Don't run `make db-reset` again unless you want a clean database: it deletes all
 
 ## Trying the app
 
-- **Sign up** for a new account. The sample users have no password, so you can't log in as them.
+- **You start logged in.** `make web-dev` logs the browser in as a development owner,
+  `dev@example.com` (password `dev-password`), signing it up the first time, with a default
+  address in Mexico City. It needs the API running first. If the API isn't up, the app starts
+  logged out. Logging out, or in as someone else, lasts until the next `make web-dev`.
+  `DEV_LOGIN=off make web-dev` turns it off; `DEV_USER_EMAIL` and `DEV_USER_PASSWORD` pick
+  another user.
+- **Sign up** for a new account to try sign-up itself. The sample users have no password, so
+  you can't log in as them.
 - **"Use my location"** searches 15 km around you. The only sample refuge is in Madrid, so elsewhere you'll see no results. To add a refuge near you, put your own coordinates in this command (longitude first) and your two-letter country code in place of `ES`:
 
   ```sh

@@ -56,7 +56,7 @@ build:
 web-install:  ## Install frontend dependencies
 	cd web && npm ci
 
-web-dev:      ## Frontend dev server on :5173 (needs `make run` for the API)
+web-dev:      ## Frontend dev server on :5173, logged in as dev@example.com (needs the API running)
 	cd web && npm run dev
 
 web-test:     ## Frontend typecheck, lint and tests
