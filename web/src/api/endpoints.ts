@@ -1,5 +1,6 @@
 import { api } from './client'
 import type {
+  AssistantTurn,
   AuthResponse,
   Category,
   Condition,
@@ -88,4 +89,14 @@ export const donationsApi = {
   matches: (signal?: AbortSignal) => api<List<Match>>('/v1/matches?limit=100', { signal }).then((r) => r.data),
   proposeMatch: (body: { item_id: string; need_id: string }) =>
     api<Match>('/v1/matches', { method: 'POST', body }),
+}
+
+/** The donation assistant. It acts as the logged-in owner and asks before changing anything. */
+export const assistantApi = {
+  start: (message: string) => api<AssistantTurn>('/agent/threads', { method: 'POST', body: { message } }),
+  reply: (threadId: string, reply: string | boolean) =>
+    api<AssistantTurn>(`/agent/threads/${encodeURIComponent(threadId)}/reply`, {
+      method: 'POST',
+      body: { reply },
+    }),
 }

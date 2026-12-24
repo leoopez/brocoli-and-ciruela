@@ -14,7 +14,12 @@ export function Layout() {
         <nav aria-label="Main">
           {loading ? null : user ? (
             <>
-              {user.role !== 'refuge_staff' && <NavLink to="/items">My items</NavLink>}
+              {user.role !== 'refuge_staff' && (
+                <>
+                  <NavLink to="/assistant">Assistant</NavLink>
+                  <NavLink to="/items">My items</NavLink>
+                </>
+              )}
               <NavLink to="/account">{user.display_name}</NavLink>
             </>
           ) : (

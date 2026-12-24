@@ -5,7 +5,7 @@ COMPOSE  := docker compose
 MIGRATE  := $(COMPOSE) run --rm migrate
 PSQL     := $(COMPOSE) exec -T db psql -U postgres -v ON_ERROR_STOP=1
 
-.PHONY: db-up db-down db-reset migrate rollback seed run api-up api-down api-logs test test-db fmt vet build web-install web-dev web-test agent-install agent-setup agent-check agent-test agent-eval
+.PHONY: db-up db-down db-reset migrate rollback seed run api-up api-down api-logs test test-db fmt vet build web-install web-dev web-test agent-install agent-serve agent-setup agent-check agent-test agent-eval
 
 db-up:        ## Start Postgres + PostGIS
 	$(COMPOSE) up -d --wait db
@@ -62,6 +62,9 @@ web-test:     ## Frontend typecheck, lint and tests
 
 agent-install: ## Create agent/.venv with Python and the agent's dependencies
 	cd agent && uv sync
+
+agent-serve:  ## Run the assistant for the web app's chat box on :8090 (needs the API)
+	cd agent && uv run uvicorn --factory donation_agent.server:create_app --port 8090
 
 agent-setup:  ## Create the agent's development account (needs the API running)
 	cd agent && uv run donation-agent setup

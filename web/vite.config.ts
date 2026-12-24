@@ -8,7 +8,11 @@ export default defineConfig({
   server: {
     // The app calls /v1/... on its own origin; in development Vite forwards
     // those calls to the Go API, so no CORS setup is needed.
-    proxy: { '/v1': process.env.API_PROXY_TARGET ?? 'http://localhost:8080' },
+    // The chat box's /agent/... calls go to the donation agent the same way.
+    proxy: {
+      '/v1': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
+      '/agent': process.env.AGENT_PROXY_TARGET ?? 'http://localhost:8090',
+    },
   },
   test: {
     environment: 'jsdom',

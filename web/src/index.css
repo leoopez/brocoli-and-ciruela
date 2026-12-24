@@ -124,3 +124,20 @@ a { color: var(--accent); }
   padding: 0.75rem 0; border-top: 1px solid var(--border);
 }
 .need-description { margin: 0.25rem 0 0; max-width: 60ch; }
+
+/* Assistant chat */
+.chat { display: grid; gap: 1rem; }
+.chat .card-header { margin: 0; }
+.chat-log { display: grid; gap: 0.75rem; max-height: 60vh; overflow-y: auto; align-content: start; }
+.bubble { margin: 0; padding: 0.6rem 0.85rem; border-radius: 12px; max-width: 85%; }
+.bubble p { margin: 0 0 0.5rem; }
+.bubble-assistant { justify-self: start; background: var(--bg); border: 1px solid var(--border); }
+.bubble-owner { justify-self: end; background: var(--brand); color: var(--brand-contrast); white-space: pre-line; }
+.pre-line { white-space: pre-line; }
+.plan { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.6rem; }
+.chat-input { display: flex; gap: 0.75rem; align-items: end; }
+.chat-input textarea {
+  flex: 1; font: inherit; padding: 0.6rem 0.75rem; border-radius: 8px; resize: vertical;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+.chat-input textarea:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }

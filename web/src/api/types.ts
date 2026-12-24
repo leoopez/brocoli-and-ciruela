@@ -99,3 +99,45 @@ export interface Match {
   refuge_name: string
   created_at: string
 }
+
+/** An item the assistant found in the owner's message. Null: not stated. */
+export interface AssistantItem {
+  category: string
+  title: string
+  species: Species | null
+  size: Size | null
+  condition: Condition | null
+  quantity: number
+}
+
+export interface AssistantProposal {
+  item: AssistantItem
+  description: string
+  offer: {
+    need_title: string
+    refuge_name: string
+    refuge_verified: boolean
+    distance_m: number
+    quantity: number
+  } | null // null: no refuge nearby needs it, so it would only be listed
+}
+
+export interface AssistantResult {
+  title: string
+  listed: boolean
+  offered_to: string | null
+  error: string | null
+}
+
+/** What the assistant says next: a question, a plan to approve, or what it did. */
+export type AssistantTurn =
+  | { thread_id: string; status: 'question'; question: string }
+  | { thread_id: string; status: 'approval'; proposals: AssistantProposal[] }
+  | {
+      thread_id: string
+      status: 'done'
+      found_items: boolean
+      approved: boolean
+      skipped: string[]
+      results: AssistantResult[]
+    }
