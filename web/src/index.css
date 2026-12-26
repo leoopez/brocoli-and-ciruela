@@ -1,38 +1,23 @@
 :root {
-  --bg: #f7f6f2;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --text: #1f2421;
-  --muted: #5d6660;
-  --border: #dcdcd4;
-  --brand: #2f6b3f; /* brocoli */
+  --text: #2a2420;
+  --muted: #6b625b;
+  --border: #eee3d9;
+  --brand: #b8520a; /* orange that passes AA for text and white-on-orange buttons */
+  --brand-light: #ee7b22; /* the logo's orange: decoration only, too light for text */
   --brand-contrast: #ffffff;
-  --accent: #7a3e6b; /* ciruela */
+  --accent: #b8520a;
   --danger: #a3261f;
   --warn-bg: #fdf0d5;
   --warn-text: #6b4a00;
   --radius: 10px;
 
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161917;
-    --surface: #1f2421;
-    --text: #e8ebe6;
-    --muted: #a3aca5;
-    --border: #3a413c;
-    --brand: #7cc48c;
-    --brand-contrast: #10170f;
-    --accent: #d29bc6;
-    --danger: #f08a82;
-    --warn-bg: #3d3214;
-    --warn-text: #f3d48b;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -49,12 +34,13 @@ a { color: var(--accent); }
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .header {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  padding: 0.75rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1.25rem; background: var(--surface); border-bottom: 3px solid var(--brand-light);
 }
 .header nav { display: flex; align-items: center; gap: 1rem; }
 .header nav a:not(.button) { color: var(--text); text-decoration: none; }
 .header nav a.active:not(.button) { font-weight: 600; }
-.brand { font-weight: 700; font-size: 1.1rem; color: var(--brand); text-decoration: none; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.1rem; color: var(--brand); text-decoration: none; }
+.brand-logo { display: block; width: 44px; height: auto; }
 .main { flex: 1; width: 100%; max-width: 960px; margin: 0 auto; padding: 2rem 1.25rem; display: grid; gap: 1.5rem; align-content: start; }
 .footer { padding: 1.5rem; text-align: center; font-size: 0.875rem; }
 

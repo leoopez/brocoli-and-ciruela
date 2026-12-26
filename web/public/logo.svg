@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" role="img" aria-labelledby="title">
+  <title id="title">Brocoli and Ciruela: corgi ears and cat whiskers</title>
+  <g fill="#ee7b22" fill-rule="evenodd">
+    <!-- corgi ears, each with an inner-ear cutout -->
+    <path d="M11 60 L14 10 Q15 1 23 5 Q47 19 56 46 Q32 48 11 60 Z
+             M22 45 L23 19 Q37 29 44 42 Q32 42 22 45 Z"/>
+    <path d="M109 60 L106 10 Q105 1 97 5 Q73 19 64 46 Q88 48 109 60 Z
+             M98 45 L97 19 Q83 29 76 42 Q88 42 98 45 Z"/>
+  </g>
+  <!-- cat whiskers -->
+  <g fill="none" stroke="#ee7b22" stroke-width="4.5" stroke-linecap="round">
+    <path d="M48 70 Q30 64 8 62"/>
+    <path d="M48 77 Q28 77 6 78"/>
+    <path d="M48 84 Q30 90 9 94"/>
+    <path d="M72 70 Q90 64 112 62"/>
+    <path d="M72 77 Q92 77 114 78"/>
+    <path d="M72 84 Q90 90 111 94"/>
+  </g>
+</svg>
