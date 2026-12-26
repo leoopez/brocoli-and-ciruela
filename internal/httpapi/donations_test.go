@@ -19,11 +19,12 @@ import (
 
 const someID = "00000000-0000-0000-0000-00000000dead"
 
-// loggedInStore accepts any token. Other calls panic unless overridden.
+// loggedInStore accepts any token as a member's. Other calls panic unless
+// overridden.
 type loggedInStore struct{ Store }
 
 func (loggedInStore) UserBySession(context.Context, []byte) (store.User, error) {
-	return store.User{ID: someID}, nil
+	return store.User{ID: someID, Role: roleMember}, nil
 }
 
 func TestDonationValidation(t *testing.T) {
@@ -113,18 +114,20 @@ func (e env) signup(name string) string {
 	return decode[authResponse](e.t, rec, http.StatusCreated).Token
 }
 
-// refuge adds a verified refuge at 60N 10E, far from the seeded one in Madrid.
-func (e env) refuge() string {
-	id := e.scalar(`INSERT INTO refuges (name, country, location, verified_at)
-		VALUES ('Test Refuge', 'NO', ST_SetSRID(ST_MakePoint(10, 60), 4326)::geography, now()) RETURNING id::text`)
-	e.t.Cleanup(func() { e.exec(`DELETE FROM refuges WHERE id = $1`, id) })
+// association adds an association with the given status at 60N 10E, far
+// from the seeded one in Madrid.
+func (e env) association(status string) string {
+	id := e.scalar(`INSERT INTO associations (name, country, location, status)
+		VALUES ('Test Association', 'NO', ST_SetSRID(ST_MakePoint(10, 60), 4326)::geography, $1::association_status)
+		RETURNING id::text`, status)
+	e.t.Cleanup(func() { e.exec(`DELETE FROM associations WHERE id = $1`, id) })
 	return id
 }
 
-func (e env) need(refugeID, category, species, size string, quantity int) string {
-	return e.scalar(`INSERT INTO needs (refuge_id, category_id, title, species, size, quantity_requested)
+func (e env) need(associationID, category, species, size string, quantity int) string {
+	return e.scalar(`INSERT INTO needs (association_id, category_id, title, species, size, quantity_requested)
 		SELECT $1, id, 'Need', $3::pet_species, NULLIF($4, '')::item_size, $5 FROM categories WHERE slug = $2
-		RETURNING id::text`, refugeID, category, species, size, quantity)
+		RETURNING id::text`, associationID, category, species, size, quantity)
 }
 
 func decode[T any](t *testing.T, rec *httptest.ResponseRecorder, status int) T {
@@ -192,12 +195,12 @@ func TestLocationsAndItems(t *testing.T) {
 
 func TestNearbyNeeds(t *testing.T) {
 	e := newEnv(t)
-	refuge := e.refuge()
-	dogBed := e.need(refuge, "beds", "dog", "m", 5)
-	anyBed := e.need(refuge, "beds", "any", "", 1)
-	toy := e.need(refuge, "toys", "cat", "", 2)
-	expired := e.need(refuge, "beds", "dog", "", 1)
-	closed := e.need(refuge, "beds", "dog", "", 1)
+	association := e.association("verified")
+	dogBed := e.need(association, "beds", "dog", "m", 5)
+	anyBed := e.need(association, "beds", "any", "", 1)
+	toy := e.need(association, "toys", "cat", "", 2)
+	expired := e.need(association, "beds", "dog", "", 1)
+	closed := e.need(association, "beds", "dog", "", 1)
 	e.exec(`UPDATE needs SET expires_at = now() - interval '1 day' WHERE id = $1`, expired)
 	e.exec(`UPDATE needs SET status = 'closed' WHERE id = $1`, closed)
 	e.exec(`UPDATE needs SET urgency = 'high', quantity_fulfilled = 2, status = 'partially_fulfilled' WHERE id = $1`, dogBed)
@@ -228,7 +231,7 @@ func TestNearbyNeeds(t *testing.T) {
 			}
 		}
 		if c.query == "" {
-			if n := needs[0]; n.ID != dogBed || n.StillNeeded != 3 || !n.RefugeVerified || n.DistanceM < 1000 || n.DistanceM > 1250 {
+			if n := needs[0]; n.ID != dogBed || n.StillNeeded != 3 || n.DistanceM < 1000 || n.DistanceM > 1250 {
 				t.Fatalf("most urgent first, with details: %+v", n)
 			}
 		}
@@ -238,12 +241,12 @@ func TestNearbyNeeds(t *testing.T) {
 func TestProposeMatch(t *testing.T) {
 	e := newEnv(t)
 	ana, ben := e.signup("ana"), e.signup("ben")
-	refuge := e.refuge()
-	bed := e.need(refuge, "beds", "dog", "m", 2)
-	catBed := e.need(refuge, "beds", "cat", "", 1)
-	largeBed := e.need(refuge, "beds", "dog", "l", 1)
-	toy := e.need(refuge, "toys", "any", "", 1)
-	closed := e.need(refuge, "beds", "dog", "", 1)
+	association := e.association("verified")
+	bed := e.need(association, "beds", "dog", "m", 2)
+	catBed := e.need(association, "beds", "cat", "", 1)
+	largeBed := e.need(association, "beds", "dog", "l", 1)
+	toy := e.need(association, "toys", "any", "", 1)
+	closed := e.need(association, "beds", "dog", "", 1)
 	e.exec(`UPDATE needs SET status = 'closed' WHERE id = $1`, closed)
 
 	send(t, e.h, "POST", "/v1/locations", ana, `{"lat":60.01,"lng":10}`)
@@ -285,7 +288,7 @@ func TestProposeMatch(t *testing.T) {
 		t.Fatalf("%d offers created, want 1", created)
 	}
 	// The item has 3 and the need wants 2.
-	if match.Quantity != 2 || match.Status != "proposed" || *match.NeedID != bed || match.RefugeID != refuge {
+	if match.Quantity != 2 || match.Status != "proposed" || *match.NeedID != bed || match.AssociationID != association {
 		t.Fatalf("match: %+v", match)
 	}
 	if n := e.scalar(`SELECT count(*)::text FROM match_events WHERE match_id = $1 AND from_status IS NULL AND to_status = 'proposed'`, match.ID); n != "1" {

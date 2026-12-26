@@ -26,21 +26,6 @@ func (s *server) listCategories(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list(cats))
 }
 
-// nearbyRefuges handles GET /v1/refuges/nearby?lat=&lng=[&radius_m=][&limit=].
-func (s *server) nearbyRefuges(w http.ResponseWriter, r *http.Request) {
-	q, err := parseNearbyQuery(r.URL.Query())
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_query", err.Error())
-		return
-	}
-	refuges, err := s.store.NearbyRefuges(r.Context(), q)
-	if err != nil {
-		s.internalError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, list(refuges))
-}
-
 func parseNearbyQuery(v url.Values) (store.NearbyQuery, error) {
 	lat, err := floatParam(v, "lat", -90, 90, nil)
 	if err != nil {

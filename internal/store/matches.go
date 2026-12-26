@@ -20,29 +20,30 @@ var (
 	ErrAlreadyOffered  = errors.New("item already has an active offer")
 )
 
-// Match is an offer of one item to one refuge, as its owner sees it.
+// Match is an offer of one item to one association, as the member who
+// offered it sees it.
 type Match struct {
-	ID         string    `json:"id"`
-	Status     string    `json:"status"`
-	Quantity   int       `json:"quantity"`
-	ItemID     string    `json:"item_id"`
-	ItemTitle  string    `json:"item_title"`
-	NeedID     *string   `json:"need_id"`
-	NeedTitle  *string   `json:"need_title"`
-	RefugeID   string    `json:"refuge_id"`
-	RefugeName string    `json:"refuge_name"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID              string    `json:"id"`
+	Status          string    `json:"status"`
+	Quantity        int       `json:"quantity"`
+	ItemID          string    `json:"item_id"`
+	ItemTitle       string    `json:"item_title"`
+	NeedID          *string   `json:"need_id"`
+	NeedTitle       *string   `json:"need_title"`
+	AssociationID   string    `json:"association_id"`
+	AssociationName string    `json:"association_name"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 const matchSelect = `
 	SELECT m.id::text, m.status::text, m.quantity, i.id::text, i.title,
-	       n.id::text, n.title, r.id::text, r.name, m.created_at
+	       n.id::text, n.title, a.id::text, a.name, m.created_at
 	FROM matches m
-	JOIN items i      ON i.id = m.item_id
-	JOIN refuges r    ON r.id = m.refuge_id
-	LEFT JOIN needs n ON n.id = m.need_id `
+	JOIN items i        ON i.id = m.item_id
+	JOIN associations a ON a.id = m.association_id
+	LEFT JOIN needs n   ON n.id = m.need_id `
 
-// ProposeMatch offers the owner's item to the refuge behind a need. With
+// ProposeMatch offers the member's item to the association behind a need. With
 // quantity 0 it offers as many as the item has and the need still wants.
 func (s *Store) ProposeMatch(ctx context.Context, ownerID, itemID, needID string, quantity int) (Match, error) {
 	var match Match
@@ -63,19 +64,19 @@ func (s *Store) ProposeMatch(ctx context.Context, ownerID, itemID, needID string
 			return ErrItemUnavailable
 		}
 
-		var refugeID string
+		var associationID string
 		var open, fits bool
 		var wanted int
 		err = tx.QueryRow(ctx, `
-			SELECT n.refuge_id::text, `+needOpen+`, n.quantity_requested - n.quantity_fulfilled,
+			SELECT n.association_id::text, `+needOpen+`, n.quantity_requested - n.quantity_fulfilled,
 			       i.category_id = n.category_id
 			         AND (n.species = 'any' OR i.species IN (n.species, 'any'))
 			         AND (n.size IS NULL OR i.size IS NOT DISTINCT FROM n.size)
 			FROM needs n
-			JOIN refuges r ON r.id = n.refuge_id
-			JOIN items i   ON i.id = $2
+			JOIN associations a ON a.id = n.association_id
+			JOIN items i        ON i.id = $2
 			WHERE n.id = $1
-			FOR SHARE OF n`, needID, itemID).Scan(&refugeID, &open, &wanted, &fits)
+			FOR SHARE OF n`, needID, itemID).Scan(&associationID, &open, &wanted, &fits)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNeedNotFound
 		}
@@ -96,9 +97,9 @@ func (s *Store) ProposeMatch(ctx context.Context, ownerID, itemID, needID string
 
 		var id string
 		err = tx.QueryRow(ctx, `
-			INSERT INTO matches (item_id, refuge_id, need_id, initiated_by, quantity)
+			INSERT INTO matches (item_id, association_id, need_id, initiated_by, quantity)
 			VALUES ($1, $2, $3, $4, $5)
-			RETURNING id::text`, itemID, refugeID, needID, ownerID, quantity).Scan(&id)
+			RETURNING id::text`, itemID, associationID, needID, ownerID, quantity).Scan(&id)
 		if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.ConstraintName == "matches_one_active_per_item" {
 			return ErrAlreadyOffered
 		}
@@ -119,7 +120,7 @@ func (s *Store) ProposeMatch(ctx context.Context, ownerID, itemID, needID string
 	return match, err
 }
 
-// ListMatches returns offers of the owner's items, newest first.
+// ListMatches returns offers of the member's items, newest first.
 func (s *Store) ListMatches(ctx context.Context, ownerID string, limit int) ([]Match, error) {
 	rows, err := s.pool.Query(ctx, matchSelect+`
 		WHERE i.owner_id = $1

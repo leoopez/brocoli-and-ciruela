@@ -1,4 +1,4 @@
-import type { Condition, ItemStatus, MatchStatus, Size, Species, Urgency } from '../api/types'
+import type { AssociationStatus, Condition, ItemStatus, MatchStatus, Role, Size, Species, Urgency } from '../api/types'
 
 // Words for the API's enum values. Order is the order shown in forms.
 
@@ -37,7 +37,7 @@ export const itemStatusLabels: Record<ItemStatus, string> = {
 }
 
 export const matchStatusLabels: Record<MatchStatus, string> = {
-  proposed: 'waiting for the refuge',
+  proposed: 'waiting for the association',
   accepted: 'accepted',
   declined: 'declined',
   scheduled: 'handoff scheduled',
@@ -49,6 +49,19 @@ export const urgencyLabels: Record<Urgency, string> = {
   low: 'Low urgency',
   normal: 'Normal urgency',
   high: 'Urgent',
+}
+
+export const roleLabels: Record<Role, string> = {
+  member: 'Member',
+  association: 'Association',
+  staff: 'Platform staff',
+}
+
+export const associationStatusLabels: Record<AssociationStatus, string> = {
+  pending: 'Waiting for review',
+  verified: 'Verified',
+  rejected: 'Changes requested',
+  suspended: 'Suspended',
 }
 
 /** Offers that still tie up the item. The API allows one at a time. */

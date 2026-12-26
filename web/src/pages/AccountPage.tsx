@@ -1,17 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { donationsApi } from '../api/endpoints'
-import type { Role } from '../api/types'
 import { useAuth } from '../auth/context'
 import { DefaultAddressForm } from '../components/DefaultAddressForm'
 import { FormError } from '../components/FormError'
-
-const roleLabels: Record<Role, string> = {
-  owner: 'Pet owner',
-  refuge_staff: 'Refuge staff',
-  admin: 'Administrator',
-}
+import { roleLabels } from '../lib/labels'
 
 export function AccountPage() {
   const { user, logout } = useAuth()
@@ -37,7 +31,17 @@ export function AccountPage() {
         <dt>Member since</dt>
         <dd>{new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'long' })}</dd>
       </dl>
-      {user.role === 'owner' && <DefaultAddress />}
+      {user.role === 'member' && <DefaultAddress />}
+      {user.role === 'association' && (
+        <p>
+          <Link to="/association">Your association and its review status</Link>
+        </p>
+      )}
+      {user.role === 'staff' && (
+        <p>
+          <Link to="/staff">Associations waiting for review</Link>
+        </p>
+      )}
       <button type="button" className="button button-secondary" onClick={onLogout}>
         Log out
       </button>
@@ -45,7 +49,7 @@ export function AccountPage() {
   )
 }
 
-/** Where items are picked up from, and refuges searched from when location access is off. */
+/** Where items are picked up from, and associations searched from when location access is off. */
 function DefaultAddress() {
   const locations = useQuery({ queryKey: ['locations'], queryFn: ({ signal }) => donationsApi.locations(signal) })
   const [changing, setChanging] = useState(false)

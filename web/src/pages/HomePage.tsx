@@ -16,18 +16,19 @@ export function HomePage() {
       <section className="hero">
         <h1>Give your pet's old gear a second life</h1>
         <p className="lead">
-          Collars, beds, carriers and toys your pets have outgrown can help animals at a refuge near you. List what
-          you have, see what refuges need, and hand it over locally.
+          Collars, beds, carriers and toys your pets have outgrown can help animals at an association near you. List
+          what you have, see what associations need, and hand it over locally.
         </p>
         {!user && (
-          <p>
+          <p className="actions">
             <Link to="/signup" className="button">
               Get started
             </Link>
+            <Link to="/associations/signup">Register an association</Link>
           </p>
         )}
       </section>
-      <NearbyRefuges />
+      <NearbyAssociations />
     </>
   )
 }
@@ -38,24 +39,24 @@ type Locate =
   | { state: 'error'; message: string }
   | { state: 'ready'; at: Position; saved?: PickupLocation }
 
-function NearbyRefuges() {
+function NearbyAssociations() {
   const { user } = useAuth()
   const [locate, setLocate] = useState<Locate>({ state: 'idle' })
   const at = locate.state === 'ready' ? locate.at : null
 
-  // A logged-in owner's default address, for when the browser's location is off.
+  // A logged-in member's default address, for when the browser's location is off.
   const locations = useQuery({
     queryKey: ['locations'],
     queryFn: ({ signal }) => donationsApi.locations(signal),
-    enabled: user?.role === 'owner',
+    enabled: user?.role === 'member',
   })
   const saved = locations.data?.find((l) => l.is_default) ?? locations.data?.[0]
   const searchFrom = (address: PickupLocation) =>
     setLocate({ state: 'ready', at: { lat: address.lat, lng: address.lng }, saved: address })
 
-  const refuges = useQuery({
-    queryKey: ['refuges', 'nearby', at],
-    queryFn: ({ signal }) => catalogApi.nearbyRefuges(at!, signal),
+  const associations = useQuery({
+    queryKey: ['associations', 'nearby', at],
+    queryFn: ({ signal }) => catalogApi.nearbyAssociations(at!, signal),
     enabled: at !== null,
   })
 
@@ -70,10 +71,10 @@ function NearbyRefuges() {
 
   return (
     <section className="card" aria-labelledby="nearby-title">
-      <h2 id="nearby-title">Refuges near you</h2>
+      <h2 id="nearby-title">Associations near you</h2>
       {locate.state !== 'ready' && (
         <>
-          <p className="muted">We use your location once, to find refuges within 15 km. It is not saved.</p>
+          <p className="muted">We use your location once, to find associations within 15 km. It is not saved.</p>
           <div className="actions">
             <button type="button" className="button" onClick={findMe} disabled={locate.state === 'locating'}>
               {locate.state === 'locating' ? 'Finding you…' : 'Use my location'}
@@ -87,7 +88,7 @@ function NearbyRefuges() {
           {locate.state === 'error' && (
             <p className="form-error" role="alert">
               {locate.message}
-              {user?.role === 'owner' && (
+              {user?.role === 'member' && (
                 <>
                   {' '}
                   Or <Link to="/account">add a default address</Link> to search from.
@@ -103,19 +104,18 @@ function NearbyRefuges() {
         </p>
       )}
 
-      {at && refuges.isPending && <p className="muted">Searching…</p>}
-      <FormError error={refuges.error} />
-      {refuges.data?.length === 0 && <p>No refuges within 15 km yet.</p>}
-      {refuges.data && refuges.data.length > 0 && (
-        <ul className="refuge-list">
-          {refuges.data.map((r) => (
+      {at && associations.isPending && <p className="muted">Searching…</p>}
+      <FormError error={associations.error} />
+      {associations.data?.length === 0 && <p>No associations within 15 km yet.</p>}
+      {associations.data && associations.data.length > 0 && (
+        <ul className="place-list">
+          {associations.data.map((r) => (
             <li key={r.id}>
               <div>
                 <strong>{r.name}</strong>
-                {r.verified && <span className="badge">Verified</span>}
                 <div className="muted">{[r.city, r.country].filter(Boolean).join(', ')}</div>
               </div>
-              <div className="refuge-meta">
+              <div className="place-meta">
                 <span>{formatDistance(r.distance_m)}</span>
                 <span className="muted">
                   {r.open_needs === 1 ? '1 open request' : `${r.open_needs} open requests`}

@@ -3,14 +3,14 @@ package demo
 // Areas are the places demo data can be generated in, by key.
 var Areas = map[string]Area{"mexico-city": MexicoCity}
 
-// Area is a city to fill with demo owners, items and refuges.
+// Area is a city to fill with demo members, their items and associations.
 type Area struct {
 	Key     string // in demo emails, so each area's users are told apart
 	City    string
 	Country string // ISO 3166-1 alpha-2
 	// Owners live within about 600 m of one of these, spread evenly.
 	Neighborhoods []Point
-	Refuges       []Refuge
+	Associations  []Association
 }
 
 type Point struct {
@@ -18,8 +18,9 @@ type Point struct {
 	Lat, Lng float64
 }
 
-// Refuge is a demo refuge and what it asks for.
-type Refuge struct {
+// Association is a demo association and what it asks for. Unverified ones
+// are left pending, for staff to review.
+type Association struct {
 	Name     string
 	At       Point
 	Verified bool
@@ -33,7 +34,7 @@ type Need struct {
 }
 
 // MexicoCity is Ciudad de México. Neighbourhood centres are approximate; all
-// names of people and refuges are made up.
+// names of people and associations are made up.
 var MexicoCity = Area{
 	Key:     "mexico-city",
 	City:    "Ciudad de México",
@@ -60,7 +61,7 @@ var MexicoCity = Area{
 		{"Lindavista", 19.4900, -99.1300},
 		{"Xochimilco", 19.2620, -99.1040},
 	},
-	Refuges: []Refuge{
+	Associations: []Association{
 		{
 			Name: "Refugio Huellitas Roma", At: Point{"Roma Norte", 19.4170, -99.1590}, Verified: true,
 			Needs: []Need{

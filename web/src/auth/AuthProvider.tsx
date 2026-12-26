@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: token !== null && me.isPending,
       login: (input) => authApi.login(input).then(start),
       signup: (input) => authApi.signup(input).then(start),
+      signupAssociation: (input) => authApi.signupAssociation(input).then(start),
       logout: async () => {
         try {
           await authApi.logout()

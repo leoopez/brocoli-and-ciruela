@@ -6,7 +6,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 
 from donation_agent.api_client import ApiClient
 
-NEEDS = [{"id": "n1", "title": "Dog beds for winter", "refuge_name": "Sample Refuge"}]
+NEEDS = [{"id": "n1", "title": "Dog beds for winter", "association_name": "Sample Refuge"}]
 
 
 @pytest.fixture

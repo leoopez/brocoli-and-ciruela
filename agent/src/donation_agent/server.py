@@ -106,6 +106,10 @@ def create_app(
         telemetry.annotate(
             user={"id": user["id"], "email": user.get("email"), "role": user.get("role")}
         )
+        if user.get("role") != "member":
+            # Only members donate; associations and staff have no items to list.
+            message = "Only member accounts can use the donation assistant."
+            raise ServiceError(403, "forbidden", message)
         return api, user["id"]
 
     def run(api: ApiClient, thread_id: str, graph_input: Any) -> dict:
@@ -195,7 +199,7 @@ def turn(thread_id: str, state: dict) -> dict:
         {
             "title": p["item"]["title"],
             "listed": p["item_id"] is not None,
-            "offered_to": p["need"]["refuge_name"] if p["offered"] else None,
+            "offered_to": p["need"]["association_name"] if p["offered"] else None,
             "error": p["error"],
         }
         for p in state.get("proposals", [])
@@ -217,8 +221,7 @@ def public_proposal(proposal: dict) -> dict:
     if need:
         offer = {
             "need_title": need["title"],
-            "refuge_name": need["refuge_name"],
-            "refuge_verified": need["refuge_verified"],
+            "association_name": need["association_name"],
             "distance_m": need["distance_m"],
             "quantity": min(proposal["item"]["quantity"], need["still_needed"]),
         }

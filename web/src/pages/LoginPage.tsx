@@ -2,19 +2,20 @@ import { useMutation } from '@tanstack/react-query'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/context'
+import { homeFor } from '../auth/homeFor'
 import { FormError } from '../components/FormError'
 
 export function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
-  const from = (useLocation().state as { from?: string } | null)?.from ?? '/account'
+  const from = (useLocation().state as { from?: string } | null)?.from
 
   const mutation = useMutation({
     mutationFn: login,
-    onSuccess: () => navigate(from, { replace: true }),
+    onSuccess: (user) => navigate(from ?? homeFor(user.role), { replace: true }),
   })
 
-  if (user && !mutation.isSuccess) return <Navigate to={from} replace />
+  if (user && !mutation.isSuccess) return <Navigate to={from ?? homeFor(user.role)} replace />
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -41,6 +42,9 @@ export function LoginPage() {
       </form>
       <p className="muted">
         New here? <Link to="/signup">Create an account</Link>
+      </p>
+      <p className="muted">
+        Run an animal association? <Link to="/associations/signup">Register it</Link>
       </p>
     </section>
   )

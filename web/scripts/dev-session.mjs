@@ -18,7 +18,7 @@ const password = process.env.DEV_USER_PASSWORD ?? 'dev-password'
 const HOME = { label: 'Casa', city: 'Ciudad de México', lat: 19.419, lng: -99.162 }
 
 // Listed for the development user while it has none. Most fit a need of a demo
-// refuge nearby (internal/demo/areas.go), so "Offer to a refuge" has something to
+// association nearby (internal/demo/areas.go), so "Offer to an association" has something to
 // show; the fish tank fits none.
 const ITEMS = [
   { category: 'beds', title: 'Cama para perro grande', species: 'dog', size: 'l', condition: 'good',
@@ -59,7 +59,7 @@ async function newSession() {
   const login = await call('POST', '/v1/auth/login', { body: { email, password } })
   if (login.status === 200) return login.data.token
   const signup = await call('POST', '/v1/auth/signup', {
-    body: { email, password, display_name: 'Dev Owner', role: 'owner' },
+    body: { email, password, display_name: 'Dev Member' },
   })
   if (signup.status === 201) return signup.data.token
   throw new Error(

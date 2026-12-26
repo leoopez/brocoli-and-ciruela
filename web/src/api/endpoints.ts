@@ -1,5 +1,7 @@
-import { api } from './client'
+import { api, ApiError } from './client'
 import type {
+  Association,
+  AssociationStatus,
   AssistantTurn,
   AuthResponse,
   Category,
@@ -8,10 +10,9 @@ import type {
   Item,
   List,
   Match,
+  NearbyAssociation,
   NearbyNeed,
-  NearbyRefuge,
   PickupLocation,
-  Role,
   Size,
   Species,
   User,
@@ -21,7 +22,6 @@ export interface SignupInput {
   email: string
   password: string
   display_name: string
-  role: Exclude<Role, 'admin'>
 }
 
 export interface LoginInput {
@@ -30,7 +30,11 @@ export interface LoginInput {
 }
 
 export const authApi = {
+  /** A member: everyone who donates. */
   signup: (body: SignupInput) => api<AuthResponse>('/v1/auth/signup', { method: 'POST', body }),
+  /** The login for an association, whose details are sent next with associationsApi.create. */
+  signupAssociation: (body: SignupInput) =>
+    api<AuthResponse>('/v1/auth/signup/association', { method: 'POST', body }),
   login: (body: LoginInput) => api<AuthResponse>('/v1/auth/login', { method: 'POST', body }),
   logout: () => api<void>('/v1/auth/logout', { method: 'POST' }),
   me: (signal?: AbortSignal) => api<{ user: User }>('/v1/me', { signal }).then((r) => r.user),
@@ -44,11 +48,53 @@ export interface NearbyQuery {
 
 export const catalogApi = {
   categories: (signal?: AbortSignal) => api<List<Category>>('/v1/categories', { signal }).then((r) => r.data),
-  nearbyRefuges: ({ lat, lng, radiusM }: NearbyQuery, signal?: AbortSignal) => {
+  nearbyAssociations: ({ lat, lng, radiusM }: NearbyQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams({ lat: String(lat), lng: String(lng) })
     if (radiusM !== undefined) params.set('radius_m', String(radiusM))
-    return api<List<NearbyRefuge>>(`/v1/refuges/nearby?${params}`, { signal }).then((r) => r.data)
+    return api<List<NearbyAssociation>>(`/v1/associations/nearby?${params}`, { signal }).then((r) => r.data)
   },
+}
+
+export interface AssociationInput {
+  name: string
+  legal_name?: string
+  tax_id?: string
+  description?: string
+  website?: string
+  contact_email?: string
+  contact_phone?: string
+  address_line?: string
+  city?: string
+  region?: string
+  postal_code?: string
+  country?: string
+  lat: number
+  lng: number
+}
+
+/** The association account's own association. */
+export const associationsApi = {
+  /** Null when the account hasn't registered its association yet. */
+  mine: (signal?: AbortSignal) =>
+    api<Association>('/v1/associations/mine', { signal }).catch((err: unknown) => {
+      if (err instanceof ApiError && err.code === 'no_association') return null
+      throw err
+    }),
+  create: (body: AssociationInput) => api<Association>('/v1/associations', { method: 'POST', body }),
+  update: (body: AssociationInput) => api<Association>('/v1/associations/mine', { method: 'PUT', body }),
+}
+
+export type ReviewDecision = Exclude<AssociationStatus, 'pending'>
+
+/** Platform staff verifying associations. */
+export const staffApi = {
+  associations: (status: AssociationStatus | '', signal?: AbortSignal) => {
+    const params = new URLSearchParams({ limit: '100' })
+    if (status) params.set('status', status)
+    return api<List<Association>>(`/v1/staff/associations?${params}`, { signal }).then((r) => r.data)
+  },
+  review: (id: string, body: { status: ReviewDecision; note?: string }) =>
+    api<Association>(`/v1/staff/associations/${encodeURIComponent(id)}/review`, { method: 'POST', body }),
 }
 
 export interface LocationInput {

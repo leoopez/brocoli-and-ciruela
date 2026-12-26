@@ -18,7 +18,7 @@ import (
 type fakeStore struct {
 	Store
 	pingErr   error
-	refuges   []store.NearbyRefuge
+	nearby    []store.NearbyAssociation
 	err       error
 	lastQuery store.NearbyQuery
 }
@@ -29,9 +29,9 @@ func (f *fakeStore) ListCategories(context.Context) ([]store.Category, error) {
 	return []store.Category{{ID: "c1", Slug: "beds", Name: "Beds"}}, f.err
 }
 
-func (f *fakeStore) NearbyRefuges(_ context.Context, q store.NearbyQuery) ([]store.NearbyRefuge, error) {
+func (f *fakeStore) NearbyAssociations(_ context.Context, q store.NearbyQuery) ([]store.NearbyAssociation, error) {
 	f.lastQuery = q
-	return f.refuges, f.err
+	return f.nearby, f.err
 }
 
 func newTestServer(st Store) http.Handler {
@@ -45,19 +45,19 @@ func get(t *testing.T, h http.Handler, target string) *httptest.ResponseRecorder
 	return rec
 }
 
-func TestNearbyRefugesValidation(t *testing.T) {
+func TestNearbyAssociationsValidation(t *testing.T) {
 	cases := map[string]string{
-		"missing lat":       "/v1/refuges/nearby?lng=-3.7",
-		"missing lng":       "/v1/refuges/nearby?lat=40.4",
-		"lat not a number":  "/v1/refuges/nearby?lat=abc&lng=-3.7",
-		"lat NaN":           "/v1/refuges/nearby?lat=NaN&lng=-3.7",
-		"lng Inf":           "/v1/refuges/nearby?lat=40.4&lng=Inf",
-		"lat out of range":  "/v1/refuges/nearby?lat=91&lng=-3.7",
-		"lng out of range":  "/v1/refuges/nearby?lat=40.4&lng=-181",
-		"radius too large":  "/v1/refuges/nearby?lat=40.4&lng=-3.7&radius_m=50001",
-		"radius zero":       "/v1/refuges/nearby?lat=40.4&lng=-3.7&radius_m=0",
-		"limit not integer": "/v1/refuges/nearby?lat=40.4&lng=-3.7&limit=1.5",
-		"limit too large":   "/v1/refuges/nearby?lat=40.4&lng=-3.7&limit=101",
+		"missing lat":       "/v1/associations/nearby?lng=-3.7",
+		"missing lng":       "/v1/associations/nearby?lat=40.4",
+		"lat not a number":  "/v1/associations/nearby?lat=abc&lng=-3.7",
+		"lat NaN":           "/v1/associations/nearby?lat=NaN&lng=-3.7",
+		"lng Inf":           "/v1/associations/nearby?lat=40.4&lng=Inf",
+		"lat out of range":  "/v1/associations/nearby?lat=91&lng=-3.7",
+		"lng out of range":  "/v1/associations/nearby?lat=40.4&lng=-181",
+		"radius too large":  "/v1/associations/nearby?lat=40.4&lng=-3.7&radius_m=50001",
+		"radius zero":       "/v1/associations/nearby?lat=40.4&lng=-3.7&radius_m=0",
+		"limit not integer": "/v1/associations/nearby?lat=40.4&lng=-3.7&limit=1.5",
+		"limit too large":   "/v1/associations/nearby?lat=40.4&lng=-3.7&limit=101",
 	}
 	for name, target := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -73,9 +73,9 @@ func TestNearbyRefugesValidation(t *testing.T) {
 	}
 }
 
-func TestNearbyRefugesDefaultsAndResponse(t *testing.T) {
-	st := &fakeStore{refuges: []store.NearbyRefuge{{ID: "r1", Name: "Sample", DistanceM: 2990}}}
-	rec := get(t, newTestServer(st), "/v1/refuges/nearby?lat=40.441&lng=-3.6883")
+func TestNearbyAssociationsDefaultsAndResponse(t *testing.T) {
+	st := &fakeStore{nearby: []store.NearbyAssociation{{ID: "r1", Name: "Sample", DistanceM: 2990}}}
+	rec := get(t, newTestServer(st), "/v1/associations/nearby?lat=40.441&lng=-3.6883")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; body %s", rec.Code, rec.Body)
 	}
@@ -83,7 +83,7 @@ func TestNearbyRefugesDefaultsAndResponse(t *testing.T) {
 	if st.lastQuery != want {
 		t.Fatalf("query = %+v, want %+v", st.lastQuery, want)
 	}
-	var body listResponse[store.NearbyRefuge]
+	var body listResponse[store.NearbyAssociation]
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestNearbyRefugesDefaultsAndResponse(t *testing.T) {
 }
 
 func TestEmptyListIsArrayNotNull(t *testing.T) {
-	rec := get(t, newTestServer(&fakeStore{}), "/v1/refuges/nearby?lat=0&lng=0")
+	rec := get(t, newTestServer(&fakeStore{}), "/v1/associations/nearby?lat=0&lng=0")
 	if got := rec.Body.String(); got != "{\"data\":[]}\n" {
 		t.Fatalf("body = %q", got)
 	}

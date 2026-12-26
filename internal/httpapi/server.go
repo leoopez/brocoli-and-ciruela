@@ -14,7 +14,7 @@ import (
 type Store interface {
 	Ping(ctx context.Context) error
 	ListCategories(ctx context.Context) ([]store.Category, error)
-	NearbyRefuges(ctx context.Context, q store.NearbyQuery) ([]store.NearbyRefuge, error)
+	NearbyAssociations(ctx context.Context, q store.NearbyQuery) ([]store.NearbyAssociation, error)
 
 	CreateUser(ctx context.Context, nu store.NewUser) (store.User, error)
 	UserCredentials(ctx context.Context, email string) (store.User, string, error)
@@ -29,6 +29,12 @@ type Store interface {
 	NearbyNeeds(ctx context.Context, q store.NeedsQuery) ([]store.NearbyNeed, error)
 	ProposeMatch(ctx context.Context, ownerID, itemID, needID string, quantity int) (store.Match, error)
 	ListMatches(ctx context.Context, ownerID string, limit int) ([]store.Match, error)
+
+	CreateAssociation(ctx context.Context, userID string, d store.AssociationDetails) (store.Association, error)
+	MyAssociation(ctx context.Context, userID string) (store.Association, error)
+	UpdateMyAssociation(ctx context.Context, userID string, d store.AssociationDetails) (store.Association, error)
+	ListAssociations(ctx context.Context, status string, limit int) ([]store.Association, error)
+	ReviewAssociation(ctx context.Context, staffID, id, status, note string) (store.Association, error)
 }
 
 type server struct {
@@ -61,21 +67,33 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /readyz", s.readyz)
 	mux.HandleFunc("GET /v1/categories", s.listCategories)
-	mux.HandleFunc("GET /v1/refuges/nearby", s.nearbyRefuges)
+	mux.HandleFunc("GET /v1/associations/nearby", s.nearbyAssociations)
 	mux.HandleFunc("GET /v1/needs/nearby", s.nearbyNeeds)
 
 	mux.HandleFunc("POST /v1/auth/signup", s.signup)
+	mux.HandleFunc("POST /v1/auth/signup/association", s.signupAssociation)
 	mux.HandleFunc("POST /v1/auth/login", s.login)
 	mux.HandleFunc("POST /v1/auth/logout", s.requireAuth(s.logout))
 	mux.HandleFunc("GET /v1/me", s.requireAuth(s.me))
 
-	mux.HandleFunc("POST /v1/locations", s.requireAuth(s.createLocation))
-	mux.HandleFunc("GET /v1/locations", s.requireAuth(s.listLocations))
-	mux.HandleFunc("GET /v1/geocode", s.requireAuth(s.geocode))
-	mux.HandleFunc("POST /v1/items", s.requireAuth(s.createItem))
-	mux.HandleFunc("GET /v1/items", s.requireAuth(s.listItems))
-	mux.HandleFunc("POST /v1/matches", s.requireAuth(s.proposeMatch))
-	mux.HandleFunc("GET /v1/matches", s.requireAuth(s.listMatches))
+	mux.HandleFunc("GET /v1/geocode", s.requireRole(s.geocode, roleMember, roleAssociation))
+
+	// Members donate.
+	mux.HandleFunc("POST /v1/locations", s.requireRole(s.createLocation, roleMember))
+	mux.HandleFunc("GET /v1/locations", s.requireRole(s.listLocations, roleMember))
+	mux.HandleFunc("POST /v1/items", s.requireRole(s.createItem, roleMember))
+	mux.HandleFunc("GET /v1/items", s.requireRole(s.listItems, roleMember))
+	mux.HandleFunc("POST /v1/matches", s.requireRole(s.proposeMatch, roleMember))
+	mux.HandleFunc("GET /v1/matches", s.requireRole(s.listMatches, roleMember))
+
+	// Associations register and wait for staff to verify them.
+	mux.HandleFunc("POST /v1/associations", s.requireRole(s.createAssociation, roleAssociation))
+	mux.HandleFunc("GET /v1/associations/mine", s.requireRole(s.myAssociation, roleAssociation))
+	mux.HandleFunc("PUT /v1/associations/mine", s.requireRole(s.updateMyAssociation, roleAssociation))
+
+	// Platform staff review associations.
+	mux.HandleFunc("GET /v1/staff/associations", s.requireRole(s.listAssociationsForStaff, roleStaff))
+	mux.HandleFunc("POST /v1/staff/associations/{id}/review", s.requireRole(s.reviewAssociation, roleStaff))
 
 	return s.observe(s.recoverPanics(mux))
 }

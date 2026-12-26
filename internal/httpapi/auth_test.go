@@ -46,8 +46,7 @@ func TestSignupValidation(t *testing.T) {
 		"short password":    `{"email":"a@b.co","password":"1234567","display_name":"A"}`,
 		"long password":     `{"email":"a@b.co","password":"` + strings.Repeat("x", 129) + `","display_name":"A"}`,
 		"blank name":        `{"email":"a@b.co","password":"12345678","display_name":"   "}`,
-		"admin role":        `{"email":"a@b.co","password":"12345678","display_name":"A","role":"admin"}`,
-		"unknown role":      `{"email":"a@b.co","password":"12345678","display_name":"A","role":"cat"}`,
+		"role picked":       `{"email":"a@b.co","password":"12345678","display_name":"A","role":"staff"}`,
 		"oversized payload": `{"email":"` + strings.Repeat("a", maxBodyBytes) + `"}`,
 	}
 	for name, body := range cases {
@@ -101,7 +100,7 @@ func TestAuthFlow(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &signup); err != nil {
 		t.Fatal(err)
 	}
-	if signup.User.Role != "owner" || signup.User.DisplayName != "Ana" || signup.User.EmailVerified || signup.Token == "" {
+	if signup.User.Role != "member" || signup.User.DisplayName != "Ana" || signup.User.EmailVerified || signup.Token == "" {
 		t.Fatalf("signup response: %+v", signup)
 	}
 	if d := time.Until(signup.ExpiresAt); d < sessionTTL-time.Minute || d > sessionTTL {

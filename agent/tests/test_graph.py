@@ -19,7 +19,8 @@ def item(**changes) -> ExtractedItem:
 
 
 def need(**changes) -> dict:
-    return {"id": "n1", "title": "Beds", "size": None, "refuge_name": "Sample Refuge"} | changes
+    need = {"id": "n1", "title": "Beds", "size": None, "association_name": "Sample Refuge"}
+    return need | changes
 
 
 class FakeApi:

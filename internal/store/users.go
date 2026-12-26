@@ -34,7 +34,7 @@ type NewUser struct {
 	Email        string
 	PasswordHash string
 	DisplayName  string
-	Role         string // owner or refuge_staff
+	Role         string // member or association; staff accounts are made by hand
 }
 
 func (s *Store) CreateUser(ctx context.Context, nu NewUser) (User, error) {

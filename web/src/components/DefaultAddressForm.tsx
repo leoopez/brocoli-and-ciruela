@@ -51,7 +51,7 @@ export function DefaultAddressForm({ heading, onSaved }: { heading: string; onSa
     <div className="form">
       <h2>{heading}</h2>
       <p className="muted">
-        Refuges are found by distance to it. We keep it to about 100 m, and only you can see it.
+        Associations are found by distance to it. We keep it to about 100 m, and only you can see it.
       </p>
       <label>
         Name

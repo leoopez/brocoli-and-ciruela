@@ -11,8 +11,8 @@ from donation_agent.answers import ModelAnswerError, check_complete
 MAX_LENGTH = 2000  # the Go API's limit
 
 SYSTEM = """\
-You write the description of one donated pet accessory, for the animal refuge that may receive \
-it. You get the item and the owner's message.
+You write the description of one donated pet accessory, for the animal association that may \
+receive it. You get the item and the owner's message.
 
 Write one or two plain sentences in the language of the owner's message. Use only facts the \
 owner stated about this item, and do not mention the other items. Leave out names, addresses, \

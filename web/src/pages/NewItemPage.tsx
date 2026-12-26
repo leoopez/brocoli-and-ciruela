@@ -104,7 +104,7 @@ function ItemForm({ pickup }: { pickup: PickupLocation }) {
           <textarea name="description" rows={3} maxLength={2000} aria-describedby="description-hint" />
         </label>
         <span id="description-hint" className="hint">
-          Anything a refuge should know. Don't include your address or phone number.
+          Anything an association should know. Don't include your address or phone number.
         </span>
       </div>
       <p className="muted">

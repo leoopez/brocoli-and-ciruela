@@ -9,6 +9,8 @@ export interface AuthState {
   loading: boolean
   login(input: LoginInput): Promise<User>
   signup(input: SignupInput): Promise<User>
+  /** Creates an association's login; its details are registered next. */
+  signupAssociation(input: SignupInput): Promise<User>
   logout(): Promise<void>
 }
 

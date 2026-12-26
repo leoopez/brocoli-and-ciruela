@@ -88,16 +88,16 @@ describe('a default address without location access', () => {
   })
 })
 
-describe('refuges near you without location access', () => {
+describe('associations near you without location access', () => {
   it('are searched from the saved address', async () => {
-    const fetchMock = mockApi({ ...me, 'GET /v1/locations': list([home]), 'GET /v1/refuges/nearby': list([]) })
+    const fetchMock = mockApi({ ...me, 'GET /v1/locations': list([home]), 'GET /v1/associations/nearby': list([]) })
     renderApp('/')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Use my location' }))
 
     expect(await screen.findByText('Near your address “Home”, Madrid.')).toBeInTheDocument()
-    expect(await screen.findByText('No refuges within 15 km yet.')).toBeInTheDocument()
-    const url = new URL(requests(fetchMock, 'GET /v1/refuges/nearby')[0].url, 'http://x')
+    expect(await screen.findByText('No associations within 15 km yet.')).toBeInTheDocument()
+    const url = new URL(requests(fetchMock, 'GET /v1/associations/nearby')[0].url, 'http://x')
     expect([url.searchParams.get('lat'), url.searchParams.get('lng')]).toEqual(['40.421', '-3.688'])
   })
 

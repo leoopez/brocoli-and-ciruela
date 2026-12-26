@@ -1,9 +1,9 @@
 # Database architecture
 
-Brocoli & Ciruela links two sides. **Owners** give away pet accessories they no longer use, and **refuges** post what they need. The database records both sides, the location of each, and every agreed donation from proposal to handoff.
+Brocoli & Ciruela links two sides. **Members** give away pet accessories they no longer use, and **associations** (animal shelters and rescues) post what they need. An association signs up separately and is public only once platform staff verify it. The database records both sides, the location of each, and every agreed donation from proposal to handoff.
 
 - **Engine:** PostgreSQL 14+ with PostGIS 3+ (plus `pgcrypto` and `citext`)
-- **Schema:** [`db/migrations/001_init.sql`](../db/migrations/001_init.sql)
+- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review.
 - **Sample data:** [`db/seed.sql`](../db/seed.sql)
 
 ## Entity-relationship diagram
@@ -13,16 +13,16 @@ erDiagram
   users ||--o{ owner_locations : "has"
   users ||--o{ sessions : "logs in with"
   users ||--o{ items : "lists"
-  users ||--o{ refuge_members : "belongs to"
-  refuges ||--o{ refuge_members : "staffed by"
-  refuges ||--o{ needs : "posts"
+  users ||--o| association_members : "manages"
+  associations ||--o{ association_members : "managed by"
+  associations ||--o{ needs : "posts"
   categories ||--o{ items : "classifies"
   categories ||--o{ needs : "classifies"
   categories ||--o{ categories : "parent of"
   owner_locations ||--o{ items : "pickup point"
   items ||--o{ item_photos : "has"
   items ||--o{ matches : "offered in"
-  refuges ||--o{ matches : "receives"
+  associations ||--o{ matches : "receives"
   needs |o--o{ matches : "fulfilled by"
   matches ||--o{ messages : "thread"
   matches ||--o{ match_events : "history"
@@ -33,11 +33,12 @@ erDiagram
     text display_name
     user_role role
   }
-  refuges {
+  associations {
     uuid id PK
     text name
     geography location
-    timestamptz verified_at
+    association_status status
+    timestamptz reviewed_at
   }
   owner_locations {
     uuid id PK
@@ -56,7 +57,7 @@ erDiagram
   }
   needs {
     uuid id PK
-    uuid refuge_id FK
+    uuid association_id FK
     uuid category_id FK
     int quantity_requested
     int quantity_fulfilled
@@ -65,7 +66,7 @@ erDiagram
   matches {
     uuid id PK
     uuid item_id FK
-    uuid refuge_id FK
+    uuid association_id FK
     uuid need_id FK
     match_status status
   }
@@ -75,16 +76,16 @@ erDiagram
 
 | Table | Purpose |
 |---|---|
-| `users` | Every person with an account. `role` is `owner`, `refuge_staff`, or `admin`. Accounts are soft-deleted with `deleted_at`. |
-| `refuges` | Shelters and refuges, each with a geographic point. An admin sets `verified_at` once the refuge is checked, so donors know it is real. |
-| `refuge_members` | Many-to-many link between staff users and refuges. One person can help several refuges, and each refuge can have several staff. |
-| `owner_locations` | Places an owner can hand items off from, such as home or work. Each owner has at most one default. |
+| `users` | Every account. `role` is `member` (everyone who donates), `association` (an association's login) or `staff` (platform staff, made by hand). Accounts are soft-deleted with `deleted_at`. |
+| `associations` | Shelters and rescues, each with a geographic point, legal name and tax id (RFC). `status` is `pending` until staff review it, then `verified`, `rejected` or `suspended`; only `verified` ones are public. `review_note`, `reviewed_by` and `reviewed_at` record the last review. |
+| `association_members` | Links an association account to the association it manages. A unique index allows one association per account; an association could have several accounts later. |
+| `owner_locations` | Places a member can hand items off from, such as home or work. Each member has at most one default. |
 | `categories` | Item types (collars, beds, carriers, and so on). A self-reference allows subcategories later. |
-| `items` | An owner's listing. Holds species, size, condition, quantity, and a `location` copied from the pickup point so geo search reads one indexed column. |
+| `items` | A member's listing. Holds species, size, condition, quantity, and a `location` copied from the pickup point so geo search reads one indexed column. |
 | `item_photos` | Ordered object-storage keys for each item. Image bytes are never stored in Postgres. |
-| `needs` | A refuge's request. `quantity_fulfilled` counts toward `quantity_requested`, and a check constraint stops it from going over. |
-| `matches` | An agreed or proposed donation of one item to one refuge, optionally tied to a need. |
-| `messages` | Chat between owner and refuge within a match, so neither side has to share contact details. |
+| `needs` | An association's request. `quantity_fulfilled` counts toward `quantity_requested`, and a check constraint stops it from going over. |
+| `matches` | An agreed or proposed donation of one item to one association, optionally tied to a need. |
+| `messages` | Chat between member and association within a match, so neither side has to share contact details. |
 | `match_events` | Append-only log of match status changes. Used for donation history, impact numbers, and disputes. |
 | `sessions` | Login sessions. Stores only a SHA-256 hash of each token, so a database leak exposes no usable tokens. Deleting the row logs that session out. |
 
@@ -92,13 +93,13 @@ erDiagram
 
 Every location is a `geography(Point, 4326)` column with a GiST index. A "nearby" search is `ST_DWithin(a.location, b.location, meters)`, which uses the index and measures real distance on the Earth's surface.
 
-**Available items within 15 km that fit a refuge's open needs:**
+**Available items within 15 km that fit an association's open needs:**
 
 ```sql
 SELECT i.id, i.title, n.title AS need,
        round(ST_Distance(i.location, r.location)) AS distance_m
-FROM refuges r
-JOIN needs n  ON n.refuge_id = r.id
+FROM associations r
+JOIN needs n  ON n.association_id = r.id
              AND n.status IN ('open', 'partially_fulfilled')
 JOIN items i  ON i.category_id = n.category_id
              AND i.status = 'available'
@@ -109,13 +110,13 @@ WHERE r.id = $1
 ORDER BY n.urgency DESC, distance_m;
 ```
 
-**Refuges near an owner that need a given category:**
+**Verified associations near a member that need a given category:**
 
 ```sql
 SELECT r.id, r.name, n.title, n.quantity_requested - n.quantity_fulfilled AS still_needed,
        round(ST_Distance(r.location, $1::geography)) AS distance_m
 FROM needs n
-JOIN refuges r    ON r.id = n.refuge_id AND r.deleted_at IS NULL
+JOIN associations r ON r.id = n.association_id AND r.status = 'verified' AND r.deleted_at IS NULL
 JOIN categories c ON c.id = n.category_id
 WHERE c.slug = $2
   AND n.status IN ('open', 'partially_fulfilled')
@@ -161,9 +162,10 @@ The database enforces these invariants:
 - **PostGIS over separate lat/lng columns.** Local matching is the core feature, and `ST_DWithin` with a GiST index is both correct and fast.
 - **UUID primary keys.** IDs appear in URLs and can't be enumerated. `match_events` uses a `bigint` identity instead, because it is internal and append-heavy.
 - **Enums for statuses.** The value sets are small and stable. Adding a value later is `ALTER TYPE ... ADD VALUE`.
-- **Item location is denormalized.** Copying the pickup point onto `items` keeps the geo query to a single indexed column. When an owner moves a location, the app updates that owner's open items.
-- **Owner privacy.** An owner's exact point is never returned by the API. Clients receive only the distance, or a coarsened point such as `ST_SnapToGrid(location::geometry, 0.01)`, which is about 1 km. The exact address goes only to the matched refuge, through `messages`.
-- **Soft delete** applies to `users` and `refuges`, so donation history keeps its references.
+- **Item location is denormalized.** Copying the pickup point onto `items` keeps the geo query to a single indexed column. When a member moves a location, the app updates that member's open items.
+- **Member privacy.** A member's exact point is never returned by the API. Clients receive only the distance, or a coarsened point such as `ST_SnapToGrid(location::geometry, 0.01)`, which is about 1 km. The exact address goes only to the matched association, through `messages`.
+- **Verified associations only.** Every public query filters on `status = 'verified'`, so a pending, rejected or suspended association is invisible to members and its needs take no offers, without deleting anything.
+- **Soft delete** applies to `users` and `associations`, so donation history keeps its references.
 
 ## Out of scope for v1
 

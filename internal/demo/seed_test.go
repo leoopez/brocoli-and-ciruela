@@ -67,8 +67,8 @@ func TestMexicoCityOwners(t *testing.T) {
 	}
 }
 
-func TestRefugeNeedsAreValid(t *testing.T) {
-	for _, r := range MexicoCity.Refuges {
+func TestAssociationNeedsAreValid(t *testing.T) {
+	for _, r := range MexicoCity.Associations {
 		for _, n := range r.Needs {
 			if !slices.Contains(categories, n.Category) || !slices.Contains(species, n.Species) ||
 				!slices.Contains(sizes, n.Size) || !slices.Contains([]string{"low", "normal", "high"}, n.Urgency) ||
@@ -95,11 +95,11 @@ func TestSeed(t *testing.T) {
 	// An area of its own, so the test doesn't touch the app's demo data.
 	area := MexicoCity
 	area.Key = "seed-test"
-	area.Refuges = []Refuge{{Name: "Seed Test Refuge", At: area.Neighborhoods[0],
+	area.Associations = []Association{{Name: "Seed Test Association", At: area.Neighborhoods[0], Verified: true,
 		Needs: []Need{{Category: "beds", Title: "Beds", Species: "dog", Urgency: "high", Quantity: 2}}}}
 	cleanup := func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE email LIKE 'demo-seed-test-%'`)
-		_, _ = pool.Exec(ctx, `DELETE FROM refuges WHERE name = 'Seed Test Refuge'`)
+		_, _ = pool.Exec(ctx, `DELETE FROM associations WHERE name = 'Seed Test Association'`)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -108,7 +108,7 @@ func TestSeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Owners != 5 || first.Refuges != 1 || first.Needs != 1 || first.Items < 5 {
+	if first.Owners != 5 || first.Associations != 1 || first.Needs != 1 || first.Items < 5 {
 		t.Fatalf("first seed: %+v", first)
 	}
 
@@ -118,7 +118,7 @@ func TestSeed(t *testing.T) {
 		t.Fatalf("second seed: %+v, %v", again, err)
 	}
 	more, err := Seed(ctx, pool, area, 7)
-	if err != nil || more.Owners != 2 || more.Refuges != 0 {
+	if err != nil || more.Owners != 2 || more.Associations != 0 {
 		t.Fatalf("growing to 7: %+v, %v", more, err)
 	}
 
@@ -138,15 +138,15 @@ func TestSeed(t *testing.T) {
 			owners, items, located, first.Items+more.Items)
 	}
 
-	// The demo refuge is found from a demo owner's home.
+	// The demo association is verified and found from a demo owner's home.
 	home := MakeOwner(area, 1).Home
 	var near int
 	err = pool.QueryRow(ctx, `
-		SELECT count(*) FROM refuges
-		WHERE name = 'Seed Test Refuge'
+		SELECT count(*) FROM associations
+		WHERE name = 'Seed Test Association' AND status = 'verified'
 		  AND ST_DWithin(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, 15000)`,
 		home.Lat, home.Lng).Scan(&near)
 	if err != nil || near != 1 {
-		t.Fatalf("refuge near the first owner: %d, %v", near, err)
+		t.Fatalf("association near the first owner: %d, %v", near, err)
 	}
 }

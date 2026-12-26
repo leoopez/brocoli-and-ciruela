@@ -34,7 +34,7 @@ export function MyItemsPage() {
       {items.isPending && <p className="muted">Loading…</p>}
       <FormError error={items.error ?? matches.error} />
       {items.data?.length === 0 && (
-        <p>You haven't listed anything yet. List an item and we'll show you refuges that need it.</p>
+        <p>You haven't listed anything yet. List an item and we'll show you associations that need it.</p>
       )}
       {items.data && items.data.length > 0 && (
         <ul className="item-list">
@@ -64,13 +64,13 @@ function ItemRow({ item, offer }: { item: Item; offer: Match | undefined }) {
         <div className="muted">{facts.join(' · ')}</div>
         {offer && (
           <div className="muted">
-            Offered to {offer.refuge_name}: {matchStatusLabels[offer.status]}
+            Offered to {offer.association_name}: {matchStatusLabels[offer.status]}
           </div>
         )}
       </div>
       {item.status === 'available' && !offerIsActive && (
         <Link to={`/items/${item.id}/offer`} className="button button-secondary button-small">
-          Offer to a refuge
+          Offer to an association
         </Link>
       )}
     </li>

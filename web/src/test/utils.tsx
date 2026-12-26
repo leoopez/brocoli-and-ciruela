@@ -45,7 +45,7 @@ export const sampleUser = {
   id: 'u1',
   email: 'ana@example.com',
   display_name: 'Ana',
-  role: 'owner' as const,
+  role: 'member' as const,
   email_verified: false,
   created_at: '2026-12-18T10:00:00Z',
 }

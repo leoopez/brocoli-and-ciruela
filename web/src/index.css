@@ -104,12 +104,12 @@ a { color: var(--accent); }
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; margin: 0 0 1.5rem; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; }
-.refuge-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
-.refuge-list li {
+.place-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+.place-list li {
   display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
   padding: 0.75rem 0; border-top: 1px solid var(--border);
 }
-.refuge-meta { display: grid; text-align: right; }
+.place-meta { display: grid; text-align: right; }
 .form h2 { margin: 0; font-size: 1.15rem; }
 .form textarea { resize: vertical; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
