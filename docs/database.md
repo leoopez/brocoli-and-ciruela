@@ -3,7 +3,7 @@
 Brocoli & Ciruela links two sides. **Members** give away pet accessories they no longer use, and **associations** (animal shelters and rescues) post what they need. An association signs up separately and is public only once platform staff verify it. The database records both sides, the location of each, and every agreed donation from proposal to handoff.
 
 - **Engine:** PostgreSQL 14+ with PostGIS 3+ (plus `pgcrypto` and `citext`)
-- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review.
+- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review; [`004_listings.sql`](../db/migrations/004_listings.sql) added their shops.
 - **Sample data:** [`db/seed.sql`](../db/seed.sql)
 
 ## Entity-relationship diagram
@@ -16,6 +16,8 @@ erDiagram
   users ||--o| association_members : "manages"
   associations ||--o{ association_members : "managed by"
   associations ||--o{ needs : "posts"
+  associations ||--o{ listings : "sells"
+  categories ||--o{ listings : "classifies"
   categories ||--o{ items : "classifies"
   categories ||--o{ needs : "classifies"
   categories ||--o{ categories : "parent of"
@@ -70,6 +72,14 @@ erDiagram
     uuid need_id FK
     match_status status
   }
+  listings {
+    uuid id PK
+    uuid association_id FK
+    uuid category_id FK
+    int quantity
+    int price_cents
+    shop_listing_status status
+  }
 ```
 
 ## Tables
@@ -85,6 +95,7 @@ erDiagram
 | `item_photos` | Ordered object-storage keys for each item. Image bytes are never stored in Postgres. |
 | `needs` | An association's request. `quantity_fulfilled` counts toward `quantity_requested`, and a check constraint stops it from going over. |
 | `matches` | An agreed or proposed donation of one item to one association, optionally tied to a need. |
+| `listings` | An item in an association's shop, offered to members at a symbolic price: `price_cents` from 0 (free) to 100000 (1,000 MXN), in `currency` (MXN). `status` is `active` or `withdrawn`; at `quantity` 0 it is sold out. Members see only active, in-stock listings of verified associations. It has no location of its own: it is at its association's. |
 | `messages` | Chat between member and association within a match, so neither side has to share contact details. |
 | `match_events` | Append-only log of match status changes. Used for donation history, impact numbers, and disputes. |
 | `sessions` | Login sessions. Stores only a SHA-256 hash of each token, so a database leak exposes no usable tokens. Deleting the row logs that session out. |

@@ -83,6 +83,15 @@ see it.
 The demo data adds two pending associations, Albergue Patas Felices and Refugio Bigotes
 Azcapotzalco, so the review queue has something in it straight away.
 
+4. **Run its shop.** Once verified, the association's page shows **Your shop**: add an item
+   with a price in pesos (0 gives it away), then edit its stock or withdraw it. Members see
+   it on the home page, under **From associations' shops**, after searching near the
+   association. The **Buy** button stays disabled until payments are built
+   ([payments.md](payments.md)).
+
+The three verified demo associations already have a few items in their shops, so searching
+from Roma Norte shows some straight away.
+
 ## Demo data in Mexico City
 
 Each time the API starts, `make api-up` or `make run`, it makes sure Mexico City has

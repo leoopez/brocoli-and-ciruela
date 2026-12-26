@@ -76,6 +76,16 @@ func TestAssociationNeedsAreValid(t *testing.T) {
 				t.Errorf("%s: invalid need %+v", r.Name, n)
 			}
 		}
+		for _, l := range r.Listings {
+			if !slices.Contains(categories, l.Category) || !slices.Contains(species, l.Species) ||
+				!slices.Contains(sizes, l.Size) || !slices.Contains(conditions, l.Condition) ||
+				l.Quantity < 1 || l.PriceCents < 0 || l.PriceCents > 100_000 {
+				t.Errorf("%s: invalid listing %+v", r.Name, l)
+			}
+		}
+		if len(r.Listings) > 0 && !r.Verified {
+			t.Errorf("%s: a pending association has a shop", r.Name)
+		}
 	}
 }
 
@@ -96,7 +106,8 @@ func TestSeed(t *testing.T) {
 	area := MexicoCity
 	area.Key = "seed-test"
 	area.Associations = []Association{{Name: "Seed Test Association", At: area.Neighborhoods[0], Verified: true,
-		Needs: []Need{{Category: "beds", Title: "Beds", Species: "dog", Urgency: "high", Quantity: 2}}}}
+		Needs:    []Need{{Category: "beds", Title: "Beds", Species: "dog", Urgency: "high", Quantity: 2}},
+		Listings: []Listing{{Category: "toys", Title: "Ball", Species: "dog", Condition: "new", Quantity: 3, PriceCents: 1500}}}}
 	cleanup := func() {
 		_, _ = pool.Exec(ctx, `DELETE FROM users WHERE email LIKE 'demo-seed-test-%'`)
 		_, _ = pool.Exec(ctx, `DELETE FROM associations WHERE name = 'Seed Test Association'`)
@@ -108,7 +119,7 @@ func TestSeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Owners != 5 || first.Associations != 1 || first.Needs != 1 || first.Items < 5 {
+	if first.Owners != 5 || first.Associations != 1 || first.Needs != 1 || first.Listings != 1 || first.Items < 5 {
 		t.Fatalf("first seed: %+v", first)
 	}
 
@@ -120,6 +131,16 @@ func TestSeed(t *testing.T) {
 	more, err := Seed(ctx, pool, area, 7)
 	if err != nil || more.Owners != 2 || more.Associations != 0 {
 		t.Fatalf("growing to 7: %+v, %v", more, err)
+	}
+
+	// An association seeded before shops existed gets its listings on the next start.
+	if _, err := pool.Exec(ctx, `DELETE FROM listings WHERE association_id =
+		(SELECT id FROM associations WHERE name = 'Seed Test Association')`); err != nil {
+		t.Fatal(err)
+	}
+	restocked, err := Seed(ctx, pool, area, 7)
+	if err != nil || restocked != (Result{Listings: 1}) {
+		t.Fatalf("restocking: %+v, %v", restocked, err)
 	}
 
 	var owners, items, located int

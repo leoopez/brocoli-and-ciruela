@@ -66,7 +66,7 @@ func MakeOwner(a Area, i int) Owner {
 
 // Result says what Seed added.
 type Result struct {
-	Owners, Items, Associations, Needs int
+	Owners, Items, Associations, Needs, Listings int
 }
 
 // Seed makes sure the area has its demo associations and owners 1 to owners, each
@@ -137,12 +137,21 @@ func seedAssociation(ctx context.Context, tx pgx.Tx, a Area, as Association, cat
 		as.Name, a.City, a.Country, as.At.Lat, as.At.Lng, as.Verified,
 	).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil // seeded on an earlier start
+		// Seeded on an earlier start; its shop may be newer than it.
+		err = tx.QueryRow(ctx, `SELECT id::text FROM associations WHERE name = $1 AND country = $2`,
+			as.Name, a.Country).Scan(&id)
+		if err != nil {
+			return err
+		}
+		return seedListings(ctx, tx, id, as, categories, res)
 	}
 	if err != nil {
 		return err
 	}
 	res.Associations++
+	if err := seedListings(ctx, tx, id, as, categories, res); err != nil {
+		return err
+	}
 	for _, n := range as.Needs {
 		if categories[n.Category] == "" {
 			return fmt.Errorf("category %q is missing", n.Category)
@@ -155,6 +164,30 @@ func seedAssociation(ctx context.Context, tx pgx.Tx, a Area, as Association, cat
 			return err
 		}
 		res.Needs++
+	}
+	return nil
+}
+
+// seedListings stocks the association's shop if it has never had anything.
+func seedListings(ctx context.Context, tx pgx.Tx, id string, as Association, categories map[string]string, res *Result) error {
+	var stocked bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM listings WHERE association_id = $1)`, id).Scan(&stocked); err != nil || stocked {
+		return err
+	}
+	for _, l := range as.Listings {
+		if categories[l.Category] == "" {
+			return fmt.Errorf("category %q is missing", l.Category)
+		}
+		_, err := tx.Exec(ctx, `
+			INSERT INTO listings (association_id, category_id, title, description, species, size,
+			                      condition, quantity, price_cents)
+			VALUES ($1, $2, $3, NULLIF($4, ''), $5::pet_species, NULLIF($6, '')::item_size,
+			        $7::item_condition, $8, $9)`,
+			id, categories[l.Category], l.Title, l.Description, l.Species, l.Size, l.Condition, l.Quantity, l.PriceCents)
+		if err != nil {
+			return err
+		}
+		res.Listings++
 	}
 	return nil
 }

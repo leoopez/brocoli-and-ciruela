@@ -9,8 +9,11 @@ import type {
   GeocodedPlace,
   Item,
   List,
+  Listing,
+  ListingStatus,
   Match,
   NearbyAssociation,
+  NearbyListing,
   NearbyNeed,
   PickupLocation,
   Size,
@@ -82,6 +85,31 @@ export const associationsApi = {
     }),
   create: (body: AssociationInput) => api<Association>('/v1/associations', { method: 'POST', body }),
   update: (body: AssociationInput) => api<Association>('/v1/associations/mine', { method: 'PUT', body }),
+}
+
+export interface ListingInput {
+  category: string
+  title: string
+  description?: string
+  species: Species
+  size?: Size
+  condition: Condition
+  quantity: number
+  price_cents: number
+  status?: ListingStatus
+}
+
+/** Associations' shops: anyone browses nearby stock; a verified association manages its own. */
+export const shopApi = {
+  nearby: ({ lat, lng, radiusM }: NearbyQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ lat: String(lat), lng: String(lng), limit: '50' })
+    if (radiusM !== undefined) params.set('radius_m', String(radiusM))
+    return api<List<NearbyListing>>(`/v1/listings/nearby?${params}`, { signal }).then((r) => r.data)
+  },
+  mine: (signal?: AbortSignal) => api<List<Listing>>('/v1/listings/mine?limit=100', { signal }).then((r) => r.data),
+  create: (body: ListingInput) => api<Listing>('/v1/listings', { method: 'POST', body }),
+  update: (id: string, body: ListingInput) =>
+    api<Listing>(`/v1/listings/${encodeURIComponent(id)}`, { method: 'PUT', body }),
 }
 
 export type ReviewDecision = Exclude<AssociationStatus, 'pending'>

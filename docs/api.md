@@ -47,7 +47,7 @@ Every account has one `role`, and the API checks it on every route that needs a 
 | Role | How it's created | Can |
 |---|---|---|
 | `member` | `POST /v1/auth/signup` | Donate: pickup locations, items and offers |
-| `association` | `POST /v1/auth/signup/association` | Register one association and edit it. Members see the association only once staff verify it. |
+| `association` | `POST /v1/auth/signup/association` | Register one association and edit it. Once staff verify it, members see it and it can run a shop. |
 | `staff` | By hand: `make staff EMAIL=…` | Review associations |
 
 An association moves through these statuses:
@@ -60,9 +60,9 @@ An association moves through these statuses:
 | `suspended` | `verified` |
 
 - **pending:** waiting for staff. New associations start here, and a rejected one comes back here when it edits its details.
-- **verified:** public. It shows in `GET /v1/associations/nearby`, its needs show in `GET /v1/needs/nearby`, and members can offer to them.
+- **verified:** public. It shows in `GET /v1/associations/nearby`, its needs show in `GET /v1/needs/nearby`, members can offer to them, and its shop shows in `GET /v1/listings/nearby`.
 - **rejected:** staff asked for changes; `review_note` says which.
-- **suspended:** hidden again by staff, and it can't edit its details. Its needs stop taking offers.
+- **suspended:** hidden again by staff, and it can't edit its details or its shop. Its needs stop taking offers.
 
 ## Endpoints
 
@@ -259,6 +259,40 @@ The account's association, with its `status` and staff's `review_note`. `404 no_
 
 #### `PUT /v1/associations/mine`
 Replaces the details, with the same body as `POST /v1/associations`. A `rejected` association goes back to `pending` for another review; a `verified` one stays verified. Errors: `404 no_association`, `409 suspended`.
+
+### Shop
+
+Verified associations offer donated items to members at a very low price, which works as a donation to them. Prices are in centavos (`price_cents`), from 0 (free) to 100000 (1,000 MXN). Paying in the app isn't built yet: see [payments.md](payments.md).
+
+#### `GET /v1/listings/nearby`
+In-stock items from verified associations near a point, nearest first, then newest. No token needed. Takes `lat`, `lng`, `radius_m` and `limit` as for `GET /v1/associations/nearby`, plus optional `category` (a slug) and `species` (`any` keeps all; items for `any` animal always match).
+
+```json
+{"data": [{
+  "id": "…", "category": "collars", "title": "Collar de cuero para perro mediano", "description": "…",
+  "species": "dog", "size": "m", "condition": "like_new", "quantity": 3,
+  "price_cents": 4000, "currency": "MXN",
+  "association_id": "…", "association_name": "Refugio Huellitas Roma", "distance_m": 385
+}]}
+```
+
+Withdrawn and sold-out items (`quantity` 0) are left out, as are the shops of associations that aren't verified.
+
+#### `POST /v1/listings` (needs an `association` token)
+Adds an item to the association's shop. The association must be verified, or the answer is `403 not_verified`.
+
+```json
+{"category": "collars", "title": "Collar de cuero", "description": "…", "species": "dog", "size": "m",
+ "condition": "like_new", "quantity": 3, "price_cents": 4000}
+```
+
+`category`, `title`, `condition` and `price_cents` are required. `species` defaults to `any`, `quantity` to 1 (at least 1). Returns `201` with the listing, which adds `status` (`active`), `currency`, `created_at` and `updated_at`. Errors: `400 invalid_body`, `403 not_verified`, `422 category_not_found`.
+
+#### `GET /v1/listings/mine` (needs an `association` token)
+The association's whole shop, newest first, including withdrawn and sold-out items. It works whatever the association's status. Optional `limit`, 1 to 100, default 20.
+
+#### `PUT /v1/listings/{id}` (needs an `association` token)
+Replaces a listing, with the same body as `POST /v1/listings` plus an optional `status`, `active` or `withdrawn` (left out: unchanged). `quantity` can be 0, which marks it sold out. Errors: `400 invalid_body`, `403 not_verified`, `404 listing_not_found` (no such listing in this association's shop), `422 category_not_found`.
 
 ### Staff (needs a `staff` token)
 

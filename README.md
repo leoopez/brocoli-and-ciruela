@@ -11,7 +11,7 @@ Animal associations are always short on everyday supplies. At the same time, pet
 1. **Members** list unused pet accessories they want to give away. Every person who signs up is an equal member.
 2. **Associations** share what they actually need. They sign up through their own process, and our staff verify each one before members can see it.
 3. **Matches happen locally**, so donations arrive quickly and stay relevant.
-4. **Associations pass gear on.** Planned: associations offer the items they receive to members at a very low, donation-like price, which funds their work.
+4. **Associations pass gear on.** Associations offer the items they receive to members at a very low, donation-like price, which funds their work. Paying in the app is still to come.
 
 ## Who it is for
 
@@ -31,14 +31,13 @@ Animal associations are always short on everyday supplies. At the same time, pet
 Early stage. In place so far:
 
 - the database schema ([docs/database.md](docs/database.md))
-- the Go API, with member and association sign-up, staff verification of associations, and nearby associations ([docs/api.md](docs/api.md))
+- the Go API, with member and association sign-up, staff verification of associations, nearby associations, and associations' shops ([docs/api.md](docs/api.md))
 - logging and tracing across the web app, the assistant and the API ([docs/logging.md](docs/logging.md))
-- a React web app with sign-up for members and for associations, a nearby-associations search, pages for members to list items and offer them, an association's review status, and a staff review page ([web/README.md](web/README.md))
+- a React web app with sign-up for members and for associations, a nearby-associations search, pages for members to list items and offer them, an association's review status and shop, nearby shop items, and a staff review page ([web/README.md](web/README.md))
 - a donation assistant built with LangGraph, command line only for now ([agent/README.md](agent/README.md))
 
 Next:
 
-- **Association shop:** associations list the items they've received, with a symbolic price, and members nearby can buy them.
 - **Payments in the app (TODO):** the payment provider isn't chosen yet. Until it is, purchases can't be paid in the app. See [docs/payments.md](docs/payments.md).
 
 ## Development

@@ -1,6 +1,6 @@
 # Payments (TODO)
 
-**Status: not built.** No payment provider is chosen, and the app takes no payments yet.
+**Status: not built.** No payment provider is chosen, and the app takes no payments yet. Associations' shops exist (`listings`, see [api.md](api.md#shop)); their **Buy** button is disabled and marked "Coming soon" until this is done. Search the code for `TODO(payments)`.
 
 ## What it is for
 
@@ -23,7 +23,7 @@ Associations will offer the items they receive to members at a very low price. T
 
 ## Planned shape
 
-This plan comes after the association shop (listings with a price):
+Built on the association shop's `listings`:
 
 - An `orders` table: buyer, listing, quantity, amount in cents, currency, status, and the provider's checkout and payment ids.
 - Order statuses: `pending_payment` → `paid` → `ready_for_pickup` → `completed`, or `cancelled` / `refunded`.
