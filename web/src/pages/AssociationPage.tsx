@@ -4,6 +4,7 @@ import { associationsApi, type AssociationInput } from '../api/endpoints'
 import type { Association } from '../api/types'
 import { AssociationForm } from '../components/AssociationForm'
 import { FormError } from '../components/FormError'
+import { ShopManager } from '../components/ShopManager'
 import { associationStatusLabels } from '../lib/labels'
 
 const mineKey = ['association', 'mine'] as const
@@ -18,7 +19,12 @@ export function AssociationPage() {
   if (mine.isPending) return <p className="muted">Loading…</p>
   if (mine.error) return <FormError error={mine.error} />
   if (!mine.data) return <Register />
-  return <Status association={mine.data} />
+  return (
+    <>
+      <Status association={mine.data} />
+      {mine.data.status === 'verified' && <ShopManager />}
+    </>
+  )
 }
 
 function Register() {

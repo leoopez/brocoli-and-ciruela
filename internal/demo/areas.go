@@ -18,13 +18,22 @@ type Point struct {
 	Lat, Lng float64
 }
 
-// Association is a demo association and what it asks for. Unverified ones
-// are left pending, for staff to review.
+// Association is a demo association, what it asks for, and what its shop
+// offers. Unverified ones are left pending, for staff to review.
 type Association struct {
 	Name     string
 	At       Point
 	Verified bool
 	Needs    []Need
+	Listings []Listing
+}
+
+// Listing is an item in a demo association's shop, at a symbolic price.
+type Listing struct {
+	Category, Title, Description, Species, Condition string
+	Size                                             string // "" if not sized
+	Quantity                                         int
+	PriceCents                                       int // 0 is free
 }
 
 type Need struct {
@@ -68,6 +77,11 @@ var MexicoCity = Area{
 				{Category: "beds", Title: "Camas para perros adultos", Species: "dog", Urgency: "high", Size: "l", Quantity: 6},
 				{Category: "leashes", Title: "Correas para paseos", Species: "dog", Urgency: "normal", Quantity: 10},
 			},
+			Listings: []Listing{
+				{Category: "collars", Title: "Collar de cuero para perro mediano", Description: "Donado, casi sin uso.", Species: "dog", Condition: "like_new", Size: "m", Quantity: 3, PriceCents: 4000},
+				{Category: "bowls", Title: "Plato doble de plástico", Species: "any", Condition: "good", Quantity: 6, PriceCents: 2000},
+				{Category: "toys", Title: "Pelota de hule", Species: "dog", Condition: "new", Quantity: 10, PriceCents: 0},
+			},
 		},
 		{
 			Name: "Casa Gatuna Narvarte", At: Point{"Narvarte", 19.3985, -99.1555}, Verified: true,
@@ -75,6 +89,10 @@ var MexicoCity = Area{
 				{Category: "litter", Title: "Areneros", Species: "cat", Urgency: "high", Quantity: 8},
 				{Category: "carriers", Title: "Transportadoras para visitas al veterinario", Species: "cat", Urgency: "normal", Quantity: 4},
 				{Category: "toys", Title: "Juguetes y rascadores", Species: "cat", Urgency: "low", Quantity: 15},
+			},
+			Listings: []Listing{
+				{Category: "beds", Title: "Cama tipo cueva para gato", Description: "Lavada y desinfectada.", Species: "cat", Condition: "good", Size: "one_size", Quantity: 2, PriceCents: 8000},
+				{Category: "grooming", Title: "Cepillo de cerdas suaves", Species: "cat", Condition: "new", Quantity: 5, PriceCents: 3000},
 			},
 		},
 		{
@@ -89,6 +107,10 @@ var MexicoCity = Area{
 			Needs: []Need{
 				{Category: "crates", Title: "Jaulas plegables para traslados", Species: "dog", Urgency: "high", Quantity: 3},
 				{Category: "clothing", Title: "Suéteres para perros pequeños", Species: "dog", Urgency: "normal", Size: "xs", Quantity: 10},
+			},
+			Listings: []Listing{
+				{Category: "harnesses", Title: "Pechera acolchada", Species: "dog", Condition: "good", Size: "l", Quantity: 2, PriceCents: 6000},
+				{Category: "carriers", Title: "Transportadora de plástico mediana", Description: "Tiene un rayón en la puerta, funciona bien.", Species: "any", Condition: "fair", Size: "m", Quantity: 1, PriceCents: 15000},
 			},
 		},
 		{

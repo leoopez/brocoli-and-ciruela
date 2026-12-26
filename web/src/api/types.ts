@@ -65,6 +65,43 @@ export interface Association {
   account_name: string
 }
 
+export type ListingStatus = 'active' | 'withdrawn'
+
+/** An item in an association's shop, as the association sees it. At quantity 0 it is sold out. */
+export interface Listing {
+  id: string
+  category: string
+  title: string
+  description: string | null
+  species: Species
+  size: Size | null
+  condition: Condition
+  quantity: number
+  /** Symbolic price in centavos; 0 is free. */
+  price_cents: number
+  currency: string
+  status: ListingStatus
+  created_at: string
+  updated_at: string
+}
+
+/** An in-stock shop item from a verified association near the search point. */
+export interface NearbyListing {
+  id: string
+  category: string
+  title: string
+  description: string | null
+  species: Species
+  size: Size | null
+  condition: Condition
+  quantity: number
+  price_cents: number
+  currency: string
+  association_id: string
+  association_name: string
+  distance_m: number
+}
+
 export interface List<T> {
   data: T[]
 }

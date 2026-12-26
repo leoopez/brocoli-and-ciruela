@@ -90,7 +90,12 @@ describe('a default address without location access', () => {
 
 describe('associations near you without location access', () => {
   it('are searched from the saved address', async () => {
-    const fetchMock = mockApi({ ...me, 'GET /v1/locations': list([home]), 'GET /v1/associations/nearby': list([]) })
+    const fetchMock = mockApi({
+      ...me,
+      'GET /v1/locations': list([home]),
+      'GET /v1/associations/nearby': list([]),
+      'GET /v1/listings/nearby': list([]),
+    })
     renderApp('/')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Use my location' }))

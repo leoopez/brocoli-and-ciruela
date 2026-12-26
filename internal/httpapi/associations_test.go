@@ -34,6 +34,9 @@ func TestRoutesCheckRole(t *testing.T) {
 		"POST /v1/associations":                             {roleAssociation},
 		"GET /v1/associations/mine":                         {roleAssociation},
 		"PUT /v1/associations/mine":                         {roleAssociation},
+		"POST /v1/listings":                                 {roleAssociation},
+		"GET /v1/listings/mine":                             {roleAssociation},
+		"PUT /v1/listings/" + someID:                        {roleAssociation},
 		"GET /v1/staff/associations":                        {roleStaff},
 		"POST /v1/staff/associations/" + someID + "/review": {roleStaff},
 	}

@@ -5,6 +5,7 @@ import { catalogApi, donationsApi, type ItemInput } from '../api/endpoints'
 import type { Condition, PickupLocation, Size, Species } from '../api/types'
 import { DefaultAddressForm } from '../components/DefaultAddressForm'
 import { FormError } from '../components/FormError'
+import { labelOptions as options } from '../components/labelOptions'
 import { conditionLabels, sizeLabels, speciesLabels } from '../lib/labels'
 
 export function NewItemPage() {
@@ -121,10 +122,3 @@ function ItemForm({ pickup }: { pickup: PickupLocation }) {
     </form>
   )
 }
-
-const options = (labels: Record<string, string>) =>
-  Object.entries(labels).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ))

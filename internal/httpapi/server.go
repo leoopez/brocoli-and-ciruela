@@ -35,6 +35,11 @@ type Store interface {
 	UpdateMyAssociation(ctx context.Context, userID string, d store.AssociationDetails) (store.Association, error)
 	ListAssociations(ctx context.Context, status string, limit int) ([]store.Association, error)
 	ReviewAssociation(ctx context.Context, staffID, id, status, note string) (store.Association, error)
+
+	CreateListing(ctx context.Context, userID string, d store.ListingDetails) (store.Listing, error)
+	UpdateListing(ctx context.Context, userID, id string, d store.ListingDetails) (store.Listing, error)
+	MyListings(ctx context.Context, userID string, limit int) ([]store.Listing, error)
+	NearbyListings(ctx context.Context, q store.ListingsQuery) ([]store.NearbyListing, error)
 }
 
 type server struct {
@@ -69,6 +74,7 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/categories", s.listCategories)
 	mux.HandleFunc("GET /v1/associations/nearby", s.nearbyAssociations)
 	mux.HandleFunc("GET /v1/needs/nearby", s.nearbyNeeds)
+	mux.HandleFunc("GET /v1/listings/nearby", s.nearbyListings)
 
 	mux.HandleFunc("POST /v1/auth/signup", s.signup)
 	mux.HandleFunc("POST /v1/auth/signup/association", s.signupAssociation)
@@ -90,6 +96,11 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/associations", s.requireRole(s.createAssociation, roleAssociation))
 	mux.HandleFunc("GET /v1/associations/mine", s.requireRole(s.myAssociation, roleAssociation))
 	mux.HandleFunc("PUT /v1/associations/mine", s.requireRole(s.updateMyAssociation, roleAssociation))
+
+	// Verified associations run a shop of items at symbolic prices.
+	mux.HandleFunc("POST /v1/listings", s.requireRole(s.createListing, roleAssociation))
+	mux.HandleFunc("GET /v1/listings/mine", s.requireRole(s.myListings, roleAssociation))
+	mux.HandleFunc("PUT /v1/listings/{id}", s.requireRole(s.updateListing, roleAssociation))
 
 	// Platform staff review associations.
 	mux.HandleFunc("GET /v1/staff/associations", s.requireRole(s.listAssociationsForStaff, roleStaff))

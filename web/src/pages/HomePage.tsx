@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { catalogApi, donationsApi } from '../api/endpoints'
+import { catalogApi, donationsApi, shopApi } from '../api/endpoints'
 import type { PickupLocation } from '../api/types'
 import { useAuth } from '../auth/context'
 import { FormError } from '../components/FormError'
-import { formatDistance } from '../lib/format'
+import { formatDistance, formatPrice } from '../lib/format'
+import { conditionLabels, sizeLabels } from '../lib/labels'
 import { locateMe, type Position } from '../lib/geolocation'
 
 export function HomePage() {
@@ -125,6 +126,59 @@ function NearbyAssociations() {
           ))}
         </ul>
       )}
+      {at && <NearbyShop at={at} />}
     </section>
+  )
+}
+
+/** What associations near the point offer at symbolic prices. */
+function NearbyShop({ at }: { at: Position }) {
+  const listings = useQuery({
+    queryKey: ['listings', 'nearby', at],
+    queryFn: ({ signal }) => shopApi.nearby(at, signal),
+  })
+
+  return (
+    <>
+      <h2 id="shop-title" className="section-title">
+        From associations' shops
+      </h2>
+      <p className="muted">
+        Associations offer donated gear at a very low price. What you pay goes to the association.
+      </p>
+      {listings.isPending && <p className="muted">Searching…</p>}
+      <FormError error={listings.error} />
+      {listings.data?.length === 0 && <p>Nothing in shops within 15 km yet.</p>}
+      {listings.data && listings.data.length > 0 && (
+        <ul className="item-list" aria-labelledby="shop-title">
+          {listings.data.map((l) => (
+            <li key={l.id}>
+              <div>
+                <strong>{l.title}</strong>
+                <div className="muted">
+                  {conditionLabels[l.condition]}
+                  {l.size && ` · ${sizeLabels[l.size]}`} · {l.association_name}, {formatDistance(l.distance_m)}
+                </div>
+                {l.description && <p className="need-description">{l.description}</p>}
+              </div>
+              <div className="place-meta">
+                <strong>{formatPrice(l.price_cents, l.currency)}</strong>
+                {/* TODO(payments): checkout once a provider is chosen; see docs/payments.md. */}
+                <button
+                  type="button"
+                  className="button button-small"
+                  disabled
+                  title="Paying in the app is coming soon"
+                  aria-label={`Buy ${l.title}, coming soon`}
+                >
+                  Buy
+                </button>
+                <span className="hint">Coming soon</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
