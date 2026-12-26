@@ -8,8 +8,11 @@ export function Layout() {
     <div className="shell">
       <header className="header">
         <Link to="/" className="brand">
-          Brocoli <span aria-hidden="true">&amp;</span>
-          <span className="visually-hidden">and</span> Ciruela
+          <img src="/logo.svg" alt="" className="brand-logo" width="44" height="37" />
+          <span>
+            Brocoli <span aria-hidden="true">&amp;</span>
+            <span className="visually-hidden">and</span> Ciruela
+          </span>
         </Link>
         <nav aria-label="Main">
           {loading ? null : user ? (
