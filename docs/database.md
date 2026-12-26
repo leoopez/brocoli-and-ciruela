@@ -3,7 +3,7 @@
 Brocoli & Ciruela links two sides. **Members** give away pet accessories they no longer use, and **associations** (animal shelters and rescues) post what they need. An association signs up separately and is public only once platform staff verify it. The database records both sides, the location of each, and every agreed donation from proposal to handoff.
 
 - **Engine:** PostgreSQL 14+ with PostGIS 3+ (plus `pgcrypto` and `citext`)
-- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review; [`004_listings.sql`](../db/migrations/004_listings.sql) added their shops; [`005_friends_and_gold_members.sql`](../db/migrations/005_friends_and_gold_members.sql) added friends and gold members.
+- **Schema:** [`db/migrations/001_init.sql`](../db/migrations/001_init.sql), applied by dbmate. It builds the whole schema in one step (see [Changing the schema](#changing-the-schema)).
 - **Sample data:** [`db/seed.sql`](../db/seed.sql)
 
 ## Entity-relationship diagram
@@ -212,6 +212,19 @@ make migrate    # apply pending migrations
 make rollback   # undo the latest one
 ```
 
-New migrations go in `db/migrations/` as `NNN_name.sql`, with a `-- migrate:up` and a `-- migrate:down` section. dbmate records what it has applied in the `schema_migrations` table.
+### Changing the schema
+
+**Until launch**, the app has no data worth keeping, so the schema lives in a single file. Change [`001_init.sql`](../db/migrations/001_init.sql) directly (both its `-- migrate:up` and `-- migrate:down` sections), then rebuild your database with `make db-reset`. `make migrate` won't pick up the change: dbmate has already recorded `001` as applied.
+
+**Once the app is live**, never edit a migration that has run in production. Add a new file instead:
+
+1. Create `db/migrations/NNN_name.sql`, numbering on from the highest file (the first is `002_…`).
+2. Write a `-- migrate:up` section with the change, and a `-- migrate:down` section that undoes it exactly.
+3. Run `make migrate`, then `make rollback` and `make migrate` again, to check that both directions work.
+4. If the change renames or drops something the running app still uses, split it across releases: add the new thing, deploy the code that uses it, then remove the old thing in a later migration.
+
+dbmate records what it has applied in the `schema_migrations` table.
+
+The migrations written before launch (sessions, the move from refuges to associations, the shop, friends and gold members) were merged into `001_init.sql` in December 2026. A database created before then has versions `002` to `005` recorded but no matching files; dbmate thinks it is up to date and the schema is the same, but rebuild it with `make db-reset` to match a fresh one exactly.
 
 Connection string for local apps: `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. Set `DB_PORT` to use a port other than 5432.
