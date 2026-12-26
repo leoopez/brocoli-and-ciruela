@@ -48,8 +48,8 @@ Every account has one `role`, and the API checks it on every route that needs a 
 
 | Role | How it's created | Can |
 |---|---|---|
-| `member` | `POST /v1/auth/signup` | Donate: pickup locations, items and offers |
-| `association` | `POST /v1/auth/signup/association` | Register one association and edit it. Once staff verify it, members see it and it can run a shop. |
+| `member` | `POST /v1/auth/signup` | Donate: pickup locations, items and offers. Make friends with other members, and apply to be a gold member of associations. |
+| `association` | `POST /v1/auth/signup/association` | Register one association and edit it. Once staff verify it, members see it, and it can run a shop and approve gold members. |
 | `staff` | By hand: `make staff EMAIL=…` | Review associations |
 
 An association moves through these statuses:
@@ -250,6 +250,54 @@ Without `quantity`, it offers as many as the item has and the need still wants. 
 ### `GET /v1/matches`
 Offers you've made, newest first. Optional `limit`, 1 to 100, default 20.
 
+### Friends (needs a `member` token)
+Members can be friends with other members. One member asks and the other accepts, and friendship then goes both ways. Friends know each other by display name only: no route shows a friend's email.
+
+A friend, from your side:
+
+```json
+{"user_id": "…", "display_name": "Ben", "status": "friends", "since": "2026-12-20T10:00:00Z"}
+```
+
+`status` is `friends`, `incoming` (they asked you) or `outgoing` (you asked them). `since` is when you became friends, or when the request was sent.
+
+#### `GET /v1/friends`
+Your friends and open requests both ways: incoming first, then friends, then outgoing, each by name.
+
+#### `POST /v1/friends`
+Asks the member with this email to be friends: `{"email": "ben@example.com"}`. If they had already asked you, you become friends instead. Returns `201` with the friend. Errors: `400 invalid_body`, `404 member_not_found` (no member has that email; association and staff accounts can't be friends), `409 already_friends`, `409 already_asked`, `422 cannot_friend_self`.
+
+#### `POST /v1/friends/{userID}/accept`
+Accepts their request. Accepting again is fine. Returns `200` with the friend. Errors: `404 friend_not_found`, `409 not_yours_to_accept` (you sent that request).
+
+#### `DELETE /v1/friends/{userID}`
+Ends a friendship, declines their request, or withdraws yours. Returns `204`. Errors: `404 friend_not_found`.
+
+### Gold members
+A gold member follows and backs an association. It isn't one of the accounts that run the association, and it has no payment for now (see [payments.md](payments.md)). A member applies, the association approves or declines, and either side can end it later.
+
+| Status | Means | Next |
+|---|---|---|
+| `pending` | Waiting for the association | It approves (`active`) or declines; the member can withdraw |
+| `active` | A gold member | The association can remove them (`declined`); the member can leave |
+| `declined` | Declined or removed | The member can apply again |
+
+Only verified associations take applications, and an association that is no longer verified can't decide. A member's own memberships leave out associations that are no longer public.
+
+#### `GET /v1/gold-memberships` (needs a `member` token)
+Your gold memberships and applications, newest first:
+
+```json
+{"data": [{"id": "…", "association_id": "…", "association_name": "Patitas Unidas", "status": "active",
+           "message": "I volunteer on Saturdays", "applied_at": "…", "decided_at": "…"}]}
+```
+
+#### `POST /v1/associations/{id}/gold-membership` (needs a `member` token)
+Applies to a verified association, with an optional `message` of up to 500 characters: `{"message": "I volunteer on Saturdays"}`. Returns `201` with the membership, `pending`. Errors: `400 invalid_body`, `404 association_not_found` (missing or not verified), `409 already_applied`, `409 already_gold`.
+
+#### `DELETE /v1/associations/{id}/gold-membership` (needs a `member` token)
+Withdraws a pending application, or stops being a gold member. Returns `204`. A declined application stays on record, so the association's decision isn't lost. Errors: `404 gold_membership_not_found`.
+
 ### Associations (needs an `association` token)
 
 #### `POST /v1/associations`
@@ -282,6 +330,17 @@ The account's association, with its `status` and staff's `review_note`. `404 no_
 
 #### `PUT /v1/associations/mine`
 Replaces the details, with the same body as `POST /v1/associations`. A `rejected` association goes back to `pending` for another review; a `verified` one stays verified. Errors: `404 no_association`, `409 suspended`.
+
+#### `GET /v1/associations/mine/gold-members`
+The members who applied to be your gold members. Pending applications come first, oldest first, then the rest, newest first. Optional `status` (`pending`, `active` or `declined`) and `limit`, 1 to 100, default 20. Each shows the member by name, with no contact details, and with how many donations they have handed over to you:
+
+```json
+{"data": [{"id": "…", "user_id": "…", "display_name": "Ana", "status": "pending", "message": "I walk dogs there",
+           "donations": 3, "member_since": "…", "applied_at": "…", "decided_at": null}]}
+```
+
+#### `POST /v1/associations/mine/gold-members/{id}/decision`
+Approves or declines an application, or removes a gold member: `{"status": "active"}` or `{"status": "declined"}`. Returns `200` with the gold member. Errors: `400 invalid_body`, `403 not_verified`, `404 gold_membership_not_found`, `409 invalid_transition` (for example, approving a declined one: the member applies again instead).
 
 ### Shop
 

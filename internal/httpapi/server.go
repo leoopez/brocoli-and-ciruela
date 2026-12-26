@@ -41,6 +41,17 @@ type Store interface {
 	UpdateListing(ctx context.Context, userID, id string, d store.ListingDetails) (store.Listing, error)
 	MyListings(ctx context.Context, userID string, limit int) ([]store.Listing, error)
 	NearbyListings(ctx context.Context, q store.ListingsQuery) ([]store.NearbyListing, error)
+
+	ListFriends(ctx context.Context, userID string) ([]store.Friend, error)
+	AddFriend(ctx context.Context, userID, email string) (store.Friend, error)
+	AcceptFriend(ctx context.Context, userID, otherID string) (store.Friend, error)
+	RemoveFriend(ctx context.Context, userID, otherID string) error
+
+	MyGoldMemberships(ctx context.Context, userID string) ([]store.GoldMembership, error)
+	ApplyForGold(ctx context.Context, userID, associationID, message string) (store.GoldMembership, error)
+	LeaveGold(ctx context.Context, userID, associationID string) error
+	GoldMembers(ctx context.Context, userID, status string, limit int) ([]store.GoldMember, error)
+	DecideGold(ctx context.Context, userID, id, status string) (store.GoldMember, error)
 }
 
 type server struct {
@@ -96,10 +107,21 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/matches", s.requireRole(s.proposeMatch, roleMember))
 	mux.HandleFunc("GET /v1/matches", s.requireRole(s.listMatches, roleMember))
 
+	// Members befriend each other, and back associations as gold members.
+	mux.HandleFunc("GET /v1/friends", s.requireRole(s.listFriends, roleMember))
+	mux.HandleFunc("POST /v1/friends", s.requireRole(s.addFriend, roleMember))
+	mux.HandleFunc("POST /v1/friends/{userID}/accept", s.requireRole(s.acceptFriend, roleMember))
+	mux.HandleFunc("DELETE /v1/friends/{userID}", s.requireRole(s.removeFriend, roleMember))
+	mux.HandleFunc("GET /v1/gold-memberships", s.requireRole(s.myGoldMemberships, roleMember))
+	mux.HandleFunc("POST /v1/associations/{id}/gold-membership", s.requireRole(s.applyForGold, roleMember))
+	mux.HandleFunc("DELETE /v1/associations/{id}/gold-membership", s.requireRole(s.leaveGold, roleMember))
+
 	// Associations register and wait for staff to verify them.
 	mux.HandleFunc("POST /v1/associations", s.requireRole(s.createAssociation, roleAssociation))
 	mux.HandleFunc("GET /v1/associations/mine", s.requireRole(s.myAssociation, roleAssociation))
 	mux.HandleFunc("PUT /v1/associations/mine", s.requireRole(s.updateMyAssociation, roleAssociation))
+	mux.HandleFunc("GET /v1/associations/mine/gold-members", s.requireRole(s.goldMembers, roleAssociation))
+	mux.HandleFunc("POST /v1/associations/mine/gold-members/{id}/decision", s.requireRole(s.decideGold, roleAssociation))
 
 	// Verified associations run a shop of items at symbolic prices.
 	mux.HandleFunc("POST /v1/listings", s.requireRole(s.createListing, roleAssociation))

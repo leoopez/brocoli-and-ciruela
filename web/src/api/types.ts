@@ -222,3 +222,42 @@ export type AssistantTurn =
       skipped: string[]
       results: AssistantResult[]
     }
+
+/** How a member stands with another: friends, or a request one way or the other. */
+export type FriendStatus = 'friends' | 'incoming' | 'outgoing'
+
+/** Another member, as one member sees them: by name only, never by email. */
+export interface Friend {
+  user_id: string
+  display_name: string
+  status: FriendStatus
+  /** When they became friends, or when the request was sent. */
+  since: string
+}
+
+export type GoldStatus = 'pending' | 'active' | 'declined'
+
+/** A member's gold membership of an association: they follow and back it. */
+export interface GoldMembership {
+  id: string
+  association_id: string
+  association_name: string
+  status: GoldStatus
+  message: string | null
+  applied_at: string
+  decided_at: string | null
+}
+
+/** A member who applied to be a gold member, as the association sees them. */
+export interface GoldMember {
+  id: string
+  user_id: string
+  display_name: string
+  status: GoldStatus
+  message: string | null
+  /** Donations they have handed over to this association. */
+  donations: number
+  member_since: string
+  applied_at: string
+  decided_at: string | null
+}

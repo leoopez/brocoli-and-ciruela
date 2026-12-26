@@ -6,6 +6,7 @@ import { AccountPage } from './pages/AccountPage'
 import { AssociationPage } from './pages/AssociationPage'
 import { AssociationSignupPage } from './pages/AssociationSignupPage'
 import { AssistantPage } from './pages/AssistantPage'
+import { FriendsPage } from './pages/FriendsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { MyItemsPage } from './pages/MyItemsPage'
@@ -35,6 +36,7 @@ export const routes: RouteObject[] = [
               { path: 'assistant', element: <AssistantPage /> },
               { path: 'items/new', element: <NewItemPage /> },
               { path: 'items/:itemId/offer', element: <OfferItemPage /> },
+              { path: 'friends', element: <FriendsPage /> },
             ],
           },
           {

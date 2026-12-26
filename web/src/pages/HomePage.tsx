@@ -5,6 +5,7 @@ import { catalogApi, donationsApi, shopApi } from '../api/endpoints'
 import type { PickupLocation } from '../api/types'
 import { useAuth } from '../auth/context'
 import { FormError } from '../components/FormError'
+import { GoldApply } from '../components/GoldMembership'
 import { formatDistance, formatPrice } from '../lib/format'
 import { conditionLabels, sizeLabels } from '../lib/labels'
 import { locateMe, type Position } from '../lib/geolocation'
@@ -121,6 +122,7 @@ function NearbyAssociations() {
                 <span className="muted">
                   {r.open_needs === 1 ? '1 open request' : `${r.open_needs} open requests`}
                 </span>
+                {user?.role === 'member' && <GoldApply associationId={r.id} associationName={r.name} />}
               </div>
             </li>
           ))}

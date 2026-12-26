@@ -3,7 +3,7 @@
 Brocoli & Ciruela links two sides. **Members** give away pet accessories they no longer use, and **associations** (animal shelters and rescues) post what they need. An association signs up separately and is public only once platform staff verify it. The database records both sides, the location of each, and every agreed donation from proposal to handoff.
 
 - **Engine:** PostgreSQL 14+ with PostGIS 3+ (plus `pgcrypto` and `citext`)
-- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review; [`004_listings.sql`](../db/migrations/004_listings.sql) added their shops.
+- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review; [`004_listings.sql`](../db/migrations/004_listings.sql) added their shops; [`005_friends_and_gold_members.sql`](../db/migrations/005_friends_and_gold_members.sql) added friends and gold members.
 - **Sample data:** [`db/seed.sql`](../db/seed.sql)
 
 ## Entity-relationship diagram
@@ -14,6 +14,10 @@ erDiagram
   users ||--o{ sessions : "logs in with"
   users ||--o{ items : "lists"
   users ||--o| association_members : "manages"
+  users ||--o{ friendships : "asks"
+  users ||--o{ friendships : "is asked"
+  users ||--o{ gold_memberships : "backs as gold member"
+  associations ||--o{ gold_memberships : "backed by"
   associations ||--o{ association_members : "managed by"
   associations ||--o{ needs : "posts"
   associations ||--o{ listings : "sells"
@@ -72,6 +76,17 @@ erDiagram
     uuid need_id FK
     match_status status
   }
+  friendships {
+    uuid requester_id PK
+    uuid addressee_id PK
+    friendship_status status
+  }
+  gold_memberships {
+    uuid id PK
+    uuid user_id FK
+    uuid association_id FK
+    gold_membership_status status
+  }
   listings {
     uuid id PK
     uuid association_id FK
@@ -98,6 +113,8 @@ erDiagram
 | `listings` | An item in an association's shop, offered to members at a symbolic price: `price_cents` from 0 (free) to 100000 (1,000 MXN), in `currency` (MXN). `status` is `active` or `withdrawn`; at `quantity` 0 it is sold out. Members see only active, in-stock listings of verified associations. It has no location of its own: it is at its association's. |
 | `messages` | Chat between member and association within a match, so neither side has to share contact details. |
 | `match_events` | Append-only log of match status changes. Used for donation history, impact numbers, and disputes. |
+| `friendships` | Two members who are friends, or one who asked the other. One row per pair, whoever asked: a unique index on the pair, in either order, enforces it. `status` is `pending` until the other member accepts (`accepted`, with `accepted_at`). Declining or unfriending deletes the row. |
+| `gold_memberships` | A member who follows and backs an association, as distinct from `association_members`, the accounts that run it. One row per member and association. `status` is `pending` until the association decides (`active` or `declined`, with `decided_at` and `decided_by`). Applying again after a decline sets it back to `pending`. Leaving deletes the row, except a declined one, which is kept. |
 | `sessions` | Login sessions. Stores only a SHA-256 hash of each token, so a database leak exposes no usable tokens. Deleting the row logs that session out. |
 
 ## Finding matches nearby
