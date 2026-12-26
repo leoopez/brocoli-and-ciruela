@@ -92,7 +92,7 @@ erDiagram
 | `owner_locations` | Places a member can hand items off from, such as home or work. Each member has at most one default. |
 | `categories` | Item types (collars, beds, carriers, and so on). A self-reference allows subcategories later. |
 | `items` | A member's listing. Holds species, size, condition, quantity, and a `location` copied from the pickup point so geo search reads one indexed column. |
-| `item_photos` | Ordered object-storage keys for each item. Image bytes are never stored in Postgres. |
+| `item_photos` | Ordered storage keys for each item's photos, up to 5, at `position` 0 upwards. Image bytes are never stored in Postgres: the API keeps the files in `PHOTO_DIR` (see [api.md](api.md#post-v1itemsidphotos)). |
 | `needs` | An association's request. `quantity_fulfilled` counts toward `quantity_requested`, and a check constraint stops it from going over. |
 | `matches` | An agreed or proposed donation of one item to one association, optionally tied to a need. |
 | `listings` | An item in an association's shop, offered to members at a symbolic price: `price_cents` from 0 (free) to 100000 (1,000 MXN), in `currency` (MXN). `status` is `active` or `withdrawn`; at `quantity` 0 it is sold out. Members see only active, in-stock listings of verified associations. It has no location of its own: it is at its association's. |

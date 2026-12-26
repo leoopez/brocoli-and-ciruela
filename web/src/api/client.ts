@@ -3,6 +3,9 @@ import { session } from './session'
 // Empty means same origin: in development Vite proxies /v1 to the Go API.
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 
+/** The full address of an API path, for links and images such as item photos. */
+export const apiUrl = (path: string) => BASE_URL + path
+
 /**
  * An error response from the API, or a network failure (status 0). `traceId`
  * finds the request in the API's and the assistant's logs.
@@ -36,6 +39,7 @@ export function newTraceparent(): { traceId: string; header: string } {
 
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Sent as JSON, except FormData, which is sent as a multipart form. */
   body?: unknown
   signal?: AbortSignal
 }
@@ -43,7 +47,9 @@ interface RequestOptions {
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const trace = newTraceparent()
   const headers: Record<string, string> = { Accept: 'application/json', traceparent: trace.header }
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  const isForm = options.body instanceof FormData
+  // fetch sets a form's Content-Type itself, with the boundary.
+  if (options.body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   const token = session.getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
@@ -52,7 +58,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     res = await fetch(BASE_URL + path, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       signal: options.signal,
     })
   } catch (err) {

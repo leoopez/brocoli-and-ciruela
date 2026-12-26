@@ -131,6 +131,8 @@ with `DEMO_AREA`.
 
 **Database schema:** add a new file in `db/migrations/` (see [database.md](database.md#running-locally)), then `make migrate`.
 
+**Item photos** are files: the Docker API keeps them in the `photos` volume, and `make run` in `data/photos`, which git ignores. `make db-down` and `make db-reset` delete the volume along with the database, so photo files and their rows stay in step. `make run` doesn't use the volume, so photos uploaded through it don't show in the Docker API, and the other way round.
+
 `make api-logs` follows the Docker API's logs. Ctrl-C stops following them; the API keeps running.
 
 ## Tests

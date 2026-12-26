@@ -18,6 +18,7 @@ import (
 	"github.com/leoopez/brocoli-and-ciruela/internal/demo"
 	"github.com/leoopez/brocoli-and-ciruela/internal/geocode"
 	"github.com/leoopez/brocoli-and-ciruela/internal/httpapi"
+	"github.com/leoopez/brocoli-and-ciruela/internal/photos"
 	"github.com/leoopez/brocoli-and-ciruela/internal/store"
 	"github.com/leoopez/brocoli-and-ciruela/internal/telemetry"
 )
@@ -50,11 +51,16 @@ func run() error {
 	}
 
 	geocoder := geocode.NewNominatim(cfg.GeocoderURL, cfg.GeocoderUserAgent, nil)
+	photoStorage, err := photos.NewDisk(cfg.PhotoDir)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr: cfg.Addr(),
 		Handler: httpapi.New(store.New(pool), log,
 			httpapi.LogPayloads(cfg.LogPayloads, cfg.LogPayloadMaxBytes),
 			httpapi.WithGeocoder(geocoder),
+			httpapi.WithPhotoStorage(photoStorage),
 		),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,

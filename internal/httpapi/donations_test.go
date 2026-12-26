@@ -59,7 +59,8 @@ func TestDonationValidation(t *testing.T) {
 func TestDonationRoutesNeedLogin(t *testing.T) {
 	h := newTestServer(&fakeStore{})
 	for _, route := range []string{
-		"POST /v1/locations", "GET /v1/locations", "POST /v1/items", "GET /v1/items", "POST /v1/matches", "GET /v1/matches",
+		"POST /v1/locations", "GET /v1/locations", "POST /v1/items", "GET /v1/items", "POST /v1/items/" + someID + "/photos",
+		"POST /v1/matches", "GET /v1/matches",
 	} {
 		method, target, _ := strings.Cut(route, " ")
 		if rec := send(t, h, method, target, "", ""); rec.Code != http.StatusUnauthorized {

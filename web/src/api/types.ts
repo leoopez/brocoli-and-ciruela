@@ -145,6 +145,14 @@ export interface Item {
   status: ItemStatus
   pickup_location_id: string | null
   created_at: string
+  /** In the order they were added; the first is the item's main photo. */
+  photos: Photo[]
+}
+
+/** An item photo. `url` is a path on the API, such as /v1/photos/…jpg. */
+export interface Photo {
+  id: string
+  url: string
 }
 
 export interface NearbyNeed {

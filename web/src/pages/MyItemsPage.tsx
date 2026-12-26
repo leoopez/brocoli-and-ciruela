@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
+import { apiUrl } from '../api/client'
 import { donationsApi } from '../api/endpoints'
 import type { Item, Match } from '../api/types'
 import { FormError } from '../components/FormError'
@@ -15,7 +16,12 @@ import {
 export function MyItemsPage() {
   const items = useQuery({ queryKey: ['items'], queryFn: ({ signal }) => donationsApi.items(signal) })
   const matches = useQuery({ queryKey: ['matches'], queryFn: ({ signal }) => donationsApi.matches(signal) })
-  const offeredTo = (useLocation().state as { offeredTo?: string } | null)?.offeredTo
+  const state = useLocation().state as {
+    offeredTo?: string
+    photosFailed?: { title: string; count: number }
+  } | null
+  const offeredTo = state?.offeredTo
+  const photosFailed = state?.photosFailed
 
   return (
     <section className="card">
@@ -28,6 +34,12 @@ export function MyItemsPage() {
       {offeredTo && (
         <p className="notice" role="status">
           Your offer was sent to {offeredTo}. They'll see it in their requests.
+        </p>
+      )}
+      {photosFailed && (
+        <p className="notice" role="status">
+          {photosFailed.title} is listed, but {photosFailed.count === 1 ? '1 photo' : `${photosFailed.count} photos`} couldn't
+          be uploaded.
         </p>
       )}
 
@@ -56,9 +68,16 @@ function ItemRow({ item, offer }: { item: Item; offer: Match | undefined }) {
   ].filter(Boolean)
   const offerIsActive = offer && activeMatchStatuses.includes(offer.status)
 
+  const cover = item.photos[0]
+
   return (
     <li>
-      <div>
+      {cover ? (
+        <img className="item-photo" src={apiUrl(cover.url)} alt="" />
+      ) : (
+        <div className="item-photo item-photo-empty" aria-hidden="true" />
+      )}
+      <div className="item-info">
         <strong>{item.title}</strong>
         {item.status !== 'available' && <span className="badge">{itemStatusLabels[item.status]}</span>}
         <div className="muted">{facts.join(' · ')}</div>

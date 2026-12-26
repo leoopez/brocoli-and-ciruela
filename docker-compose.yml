@@ -42,6 +42,8 @@ services:
       # See docs/local-development.md. 0 turns it off.
       DEMO_USERS: ${DEMO_USERS:-100}
       DEMO_AREA: ${DEMO_AREA:-mexico-city}
+    volumes:
+      - photos:/data/photos  # item photos; make db-down deletes them too
     ports:
       - "${API_PORT:-8080}:8080"
 
@@ -62,3 +64,4 @@ services:
 
 volumes:
   pgdata:
+  photos:
