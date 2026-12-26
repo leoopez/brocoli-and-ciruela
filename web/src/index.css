@@ -109,6 +109,17 @@ a { color: var(--accent); }
   display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
   padding: 0.75rem 0; border-top: 1px solid var(--border);
 }
+.item-list li > .item-info { flex: 1; min-width: 12rem; }
+.item-photo { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; flex: none; }
+.item-photo-empty { background: var(--border); }
+.photo-grid { list-style: none; padding: 0; margin: 0 0 0.5rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.photo-grid li { position: relative; }
+.photo-grid img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+.photo-remove {
+  position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; line-height: 1;
+}
+.photo-remove:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .need-description { margin: 0.25rem 0 0; max-width: 60ch; }
 .section-title { margin-top: 1.5rem; font-size: 1.15rem; }
 

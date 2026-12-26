@@ -9,6 +9,7 @@ A JSON API over HTTP, written in Go. Code lives in:
 | `internal/httpapi` | Routes, handlers, request validation, middleware |
 | `internal/auth` | Password hashing (Argon2id) and session tokens |
 | `internal/store` | SQL queries, written by hand with [pgx](https://github.com/jackc/pgx) |
+| `internal/photos` | Cleaning uploaded item photos, and keeping them on disk |
 
 ## Configuration
 
@@ -17,6 +18,7 @@ A JSON API over HTTP, written in Go. Code lives in:
 | `DATABASE_URL` | none (required) | Postgres connection string |
 | `PORT` | `8080` | |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs are JSON on stdout. |
+| `PHOTO_DIR` | `data/photos` (`/data/photos` in Docker) | Folder for item photos, made if missing. Compose keeps it in the `photos` volume. |
 
 ## Conventions
 
@@ -24,7 +26,7 @@ A JSON API over HTTP, written in Go. Code lives in:
 - Errors are `{"error": {"code": "...", "message": "..."}}` with a matching HTTP status. `code` is stable and meant for clients to check. `message` is for people to read.
 - Coordinates are `lat` and `lng` in degrees (WGS 84). Distances are whole meters.
 - Versioned routes start with `/v1`.
-- Request bodies are one JSON object, at most 1 MiB. Unknown fields are rejected with `400 invalid_body`.
+- Request bodies are one JSON object, at most 1 MiB. Unknown fields are rejected with `400 invalid_body`. Photo uploads are the exception: a multipart form, at most 10 MB.
 
 ## Authentication
 
@@ -202,8 +204,29 @@ Lists an item to give away.
 
 Returns `201` with the item. Errors: `400 invalid_body`, `422 category_not_found`, `422 location_not_found` (also when you have no location yet). Sending the same request twice creates two items.
 
+Every item comes with `photos`, in the order they were added, the first being its main photo. A new item has none: add them next with `POST /v1/items/{id}/photos`.
+
+```json
+"photos": [{"id": "…", "url": "/v1/photos/9f2c…e1.jpg"}]
+```
+
+### `POST /v1/items/{id}/photos`
+Adds a photo to one of your items, after the ones it has. Send a `multipart/form-data` body with the image in the field `photo`:
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -F photo=@bed.jpg http://localhost:8080/v1/items/$ID/photos
+```
+
+- JPEG or PNG, at most 10 MB and 4096 pixels on each side. An item can have up to 5 photos.
+- The API decodes the image and saves it again as a JPEG. That drops its metadata, such as the GPS position phones write into photos, which would give away where the member lives. The web app also shrinks photos to 1600 pixels before sending them.
+
+Returns `201` with the photo, `{"id": "…", "url": "/v1/photos/….jpg"}`. Errors: `400 invalid_body` (a bad id, or no `photo` field), `404 item_not_found` (no item of yours has that id), `409 too_many_photos`, `413 photo_too_large`, `422 invalid_photo` (not a JPEG or PNG, or too many pixels), `503 photos_unavailable`.
+
+### `GET /v1/photos/{key}`
+A photo, as `image/jpeg`. No token needed. The key is random, so only someone given the URL can see the photo, much as with a shared link. A key always names the same image, so responses can be cached for a year. Errors: `404 photo_not_found`.
+
 ### `GET /v1/items`
-Your items, newest first. Optional `limit`, 1 to 100, default 20.
+Your items, newest first, with their photos. Optional `limit`, 1 to 100, default 20.
 
 ### `POST /v1/matches`
 Offers one of your items to the association behind a need.

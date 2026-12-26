@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 var (
 	ErrCategoryNotFound = errors.New("category not found")
 	ErrLocationNotFound = errors.New("pickup location not found")
+	ErrTooManyPhotos    = fmt.Errorf("an item can have at most %d photos", MaxItemPhotos)
 )
 
 // Item is an owner's listing. It leaves out the location on purpose.
@@ -26,10 +28,26 @@ type Item struct {
 	Status           string    `json:"status"`
 	PickupLocationID *string   `json:"pickup_location_id"`
 	CreatedAt        time.Time `json:"created_at"`
+	Photos           []Photo   `json:"photos"`
 }
 
+// Photo is one of an item's photos. URL is a path on the API.
+type Photo struct {
+	ID  string `json:"id"`
+	URL string `json:"url"`
+}
+
+// PhotoURLPrefix is the API route that serves a photo by its storage key.
+const PhotoURLPrefix = "/v1/photos/"
+
+// MaxItemPhotos is how many photos an item can have.
+const MaxItemPhotos = 5
+
 const itemColumns = `i.id::text, c.slug, i.title, i.description, i.species::text, i.size::text,
-	i.condition::text, i.quantity, i.status::text, i.pickup_location_id::text, i.created_at`
+	i.condition::text, i.quantity, i.status::text, i.pickup_location_id::text, i.created_at,
+	COALESCE((SELECT json_agg(json_build_object('id', p.id, 'url', '` + PhotoURLPrefix + `' || p.storage_key)
+	                          ORDER BY p.position)
+	          FROM item_photos p WHERE p.item_id = i.id), '[]')`
 
 type NewItem struct {
 	Category         string // slug
@@ -89,4 +107,32 @@ func (s *Store) ListItems(ctx context.Context, ownerID string, limit int) ([]Ite
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Item])
+}
+
+// AddItemPhoto records a stored photo as the last of the owner's item.
+// It returns ErrItemNotFound if the item is missing or someone else's.
+func (s *Store) AddItemPhoto(ctx context.Context, ownerID, itemID, storageKey string) (Photo, error) {
+	var photo Photo
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Locking the item makes concurrent uploads take turns for a position.
+		var count int
+		err := tx.QueryRow(ctx, `
+			SELECT (SELECT count(*) FROM item_photos p WHERE p.item_id = i.id)
+			FROM items i WHERE i.id = $1 AND i.owner_id = $2
+			FOR UPDATE`, itemID, ownerID).Scan(&count)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrItemNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if count >= MaxItemPhotos {
+			return ErrTooManyPhotos
+		}
+		return tx.QueryRow(ctx, `
+			INSERT INTO item_photos (item_id, storage_key, position)
+			SELECT $1, $2, COALESCE(max(position) + 1, 0) FROM item_photos WHERE item_id = $1
+			RETURNING id::text, $3 || storage_key`, itemID, storageKey, PhotoURLPrefix).Scan(&photo.ID, &photo.URL)
+	})
+	return photo, err
 }

@@ -26,6 +26,7 @@ type Store interface {
 	ListLocations(ctx context.Context, userID string) ([]store.Location, error)
 	CreateItem(ctx context.Context, ownerID string, ni store.NewItem) (store.Item, error)
 	ListItems(ctx context.Context, ownerID string, limit int) ([]store.Item, error)
+	AddItemPhoto(ctx context.Context, ownerID, itemID, storageKey string) (store.Photo, error)
 	NearbyNeeds(ctx context.Context, q store.NeedsQuery) ([]store.NearbyNeed, error)
 	ProposeMatch(ctx context.Context, ownerID, itemID, needID string, quantity int) (store.Match, error)
 	ListMatches(ctx context.Context, ownerID string, limit int) ([]store.Match, error)
@@ -48,6 +49,7 @@ type server struct {
 	payloads   bool
 	payloadMax int
 	geocoder   Geocoder
+	photos     PhotoStorage
 }
 
 // Option changes how New's handler behaves.
@@ -75,6 +77,7 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/associations/nearby", s.nearbyAssociations)
 	mux.HandleFunc("GET /v1/needs/nearby", s.nearbyNeeds)
 	mux.HandleFunc("GET /v1/listings/nearby", s.nearbyListings)
+	mux.HandleFunc("GET /v1/photos/{key}", s.photo)
 
 	mux.HandleFunc("POST /v1/auth/signup", s.signup)
 	mux.HandleFunc("POST /v1/auth/signup/association", s.signupAssociation)
@@ -89,6 +92,7 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/locations", s.requireRole(s.listLocations, roleMember))
 	mux.HandleFunc("POST /v1/items", s.requireRole(s.createItem, roleMember))
 	mux.HandleFunc("GET /v1/items", s.requireRole(s.listItems, roleMember))
+	mux.HandleFunc("POST /v1/items/{id}/photos", s.requireRole(s.addItemPhoto, roleMember))
 	mux.HandleFunc("POST /v1/matches", s.requireRole(s.proposeMatch, roleMember))
 	mux.HandleFunc("GET /v1/matches", s.requireRole(s.listMatches, roleMember))
 

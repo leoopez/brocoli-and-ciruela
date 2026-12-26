@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { catalogApi, donationsApi, type ItemInput } from '../api/endpoints'
 import type { Condition, PickupLocation, Size, Species } from '../api/types'
 import { DefaultAddressForm } from '../components/DefaultAddressForm'
 import { FormError } from '../components/FormError'
+import { PhotoPicker, type PickedPhoto } from '../components/PhotoPicker'
 import { labelOptions as options } from '../components/labelOptions'
 import { conditionLabels, sizeLabels, speciesLabels } from '../lib/labels'
 
@@ -26,11 +27,22 @@ function ItemForm({ pickup }: { pickup: PickupLocation }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const categories = useQuery({ queryKey: ['categories'], queryFn: ({ signal }) => catalogApi.categories(signal) })
+  const [photos, setPhotos] = useState<PickedPhoto[]>([])
   const mutation = useMutation({
-    mutationFn: donationsApi.createItem,
-    onSuccess: async (item) => {
+    mutationFn: async (input: ItemInput) => {
+      const item = await donationsApi.createItem(input)
+      // One at a time, so they keep the order they were picked in.
+      let failed = 0
+      for (const photo of photos) {
+        await donationsApi.addItemPhoto(item.id, photo.blob).catch(() => failed++)
+      }
+      return { item, failed }
+    },
+    onSuccess: async ({ item, failed }) => {
       await queryClient.invalidateQueries({ queryKey: ['items'] })
-      navigate(`/items/${item.id}/offer`)
+      if (failed === 0) navigate(`/items/${item.id}/offer`)
+      // The item is listed either way: say so, rather than invite a duplicate.
+      else navigate('/items', { state: { photosFailed: { title: item.title, count: failed } } })
     },
   })
 
@@ -108,6 +120,7 @@ function ItemForm({ pickup }: { pickup: PickupLocation }) {
           Anything an association should know. Don't include your address or phone number.
         </span>
       </div>
+      <PhotoPicker photos={photos} onChange={setPhotos} />
       <p className="muted">
         Picked up from {pickup.label}
         {pickup.city && `, ${pickup.city}`}.
@@ -115,7 +128,7 @@ function ItemForm({ pickup }: { pickup: PickupLocation }) {
       <FormError error={categories.error ?? mutation.error} />
       <div className="actions">
         <button type="submit" className="button" disabled={mutation.isPending || !categories.data}>
-          {mutation.isPending ? 'Listing…' : 'List item'}
+          {mutation.isPending ? (photos.length > 0 ? 'Listing and uploading photos…' : 'Listing…') : 'List item'}
         </button>
         <Link to="/items">Cancel</Link>
       </div>

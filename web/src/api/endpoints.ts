@@ -15,6 +15,7 @@ import type {
   NearbyAssociation,
   NearbyListing,
   NearbyNeed,
+  Photo,
   PickupLocation,
   Size,
   Species,
@@ -161,6 +162,12 @@ export const donationsApi = {
     api<List<GeocodedPlace>>(`/v1/geocode?${new URLSearchParams({ q: address })}`, { signal }).then((r) => r.data),
   items: (signal?: AbortSignal) => api<List<Item>>('/v1/items?limit=100', { signal }).then((r) => r.data),
   createItem: (body: ItemInput) => api<Item>('/v1/items', { method: 'POST', body }),
+  /** Adds a JPEG or PNG photo to one of the owner's items, after its others. */
+  addItemPhoto: (itemId: string, photo: Blob) => {
+    const body = new FormData()
+    body.append('photo', photo, 'photo.jpg')
+    return api<Photo>(`/v1/items/${encodeURIComponent(itemId)}/photos`, { method: 'POST', body })
+  },
   nearbyNeeds: ({ lat, lng, category, species, size }: NeedsQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams({ lat: String(lat), lng: String(lng), category, species, limit: '50' })
     if (size) params.set('size', size)

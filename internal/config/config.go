@@ -23,6 +23,8 @@ type Config struct {
 	// The public server's policy asks that it name your application.
 	GeocoderURL       string
 	GeocoderUserAgent string
+	// PhotoDir is the folder item photos are kept in.
+	PhotoDir string
 	// DemoUsers is how many made-up owners to keep in DemoArea, added at
 	// startup if missing. 0, the default, adds none: never set it in production.
 	DemoUsers int
@@ -36,6 +38,8 @@ func Load() (Config, error) {
 
 		GeocoderURL:       getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org"),
 		GeocoderUserAgent: getenv("GEOCODER_USER_AGENT", "pet-donations-api/0.1"),
+
+		PhotoDir: getenv("PHOTO_DIR", "data/photos"),
 
 		DemoArea: getenv("DEMO_AREA", "mexico-city"),
 	}
