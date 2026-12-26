@@ -129,7 +129,7 @@ with `DEMO_AREA`.
   make run        # Ctrl-C and run again after each change
   ```
 
-**Database schema:** add a new file in `db/migrations/` (see [database.md](database.md#running-locally)), then `make migrate`.
+**Database schema:** until launch, edit `db/migrations/001_init.sql` and run `make db-reset`. After launch, add a new migration file instead (see [database.md](database.md#changing-the-schema)).
 
 **Item photos** are files: the Docker API keeps them in the `photos` volume, and `make run` in `data/photos`, which git ignores. `make db-down` and `make db-reset` delete the volume along with the database, so photo files and their rows stay in step. `make run` doesn't use the volume, so photos uploaded through it don't show in the Docker API, and the other way round.
 
@@ -189,5 +189,7 @@ API_PROXY_TARGET=http://localhost:8081 make web-dev   # point the web app at it
 With `DB_PORT` set, pass the same value to the other `make` commands that use the database, such as `make run` and `make test-db`.
 
 **`make migrate` fails with "already exists"**: the database was set up by hand, outside dbmate, so dbmate doesn't know the tables exist. Start over with `make db-reset`.
+
+**The API fails on a column or table after you pull**: someone changed `001_init.sql`, which `make migrate` won't reapply. Run `make db-reset` (it deletes local data), then restart the API.
 
 **The web app shows "Request failed (502)"**: the web app is running but the API isn't, so the proxy has nowhere to send requests. Start the API with `make api-up` or `make run`. If you moved the API to another port, start the web app with a matching `API_PROXY_TARGET` (see above).
