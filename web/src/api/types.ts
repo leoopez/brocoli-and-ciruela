@@ -1,6 +1,7 @@
 // Shapes returned by the Go API. Keep in step with docs/api.md.
 
-export type Role = 'owner' | 'refuge_staff' | 'admin'
+/** member: donates and buys. association: an association's account. staff: verifies associations. */
+export type Role = 'member' | 'association' | 'staff'
 
 export interface User {
   id: string
@@ -24,7 +25,8 @@ export interface Category {
   parent_id: string | null
 }
 
-export interface NearbyRefuge {
+/** A verified association, from GET /v1/associations/nearby. Only verified ones are listed. */
+export interface NearbyAssociation {
   id: string
   name: string
   city: string | null
@@ -32,8 +34,35 @@ export interface NearbyRefuge {
   lat: number
   lng: number
   distance_m: number
-  verified: boolean
   open_needs: number
+}
+
+export type AssociationStatus = 'pending' | 'verified' | 'rejected' | 'suspended'
+
+/** An association's full profile, as its own account and staff see it. */
+export interface Association {
+  id: string
+  name: string
+  legal_name: string | null
+  tax_id: string | null
+  description: string | null
+  website: string | null
+  contact_email: string | null
+  contact_phone: string | null
+  address_line: string | null
+  city: string | null
+  region: string | null
+  postal_code: string | null
+  country: string
+  lat: number
+  lng: number
+  status: AssociationStatus
+  /** Why staff rejected or suspended it. */
+  review_note: string | null
+  reviewed_at: string | null
+  created_at: string
+  account_email: string
+  account_name: string
 }
 
 export interface List<T> {
@@ -90,9 +119,8 @@ export interface NearbyNeed {
   size: Size | null // null: any size
   urgency: Urgency
   still_needed: number
-  refuge_id: string
-  refuge_name: string
-  refuge_verified: boolean
+  association_id: string
+  association_name: string
   distance_m: number
 }
 
@@ -104,8 +132,8 @@ export interface Match {
   item_title: string
   need_id: string | null
   need_title: string | null
-  refuge_id: string
-  refuge_name: string
+  association_id: string
+  association_name: string
   created_at: string
 }
 
@@ -124,11 +152,10 @@ export interface AssistantProposal {
   description: string
   offer: {
     need_title: string
-    refuge_name: string
-    refuge_verified: boolean
+    association_name: string
     distance_m: number
     quantity: number
-  } | null // null: no refuge nearby needs it, so it would only be listed
+  } | null // null: no association nearby needs it, so it would only be listed
 }
 
 export interface AssistantResult {

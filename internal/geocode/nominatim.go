@@ -106,7 +106,7 @@ func (n *Nominatim) Search(ctx context.Context, address string, limit int) ([]Pl
 			Name:       f.DisplayName,
 			City:       firstNonEmpty(a.City, a.Town, a.Village, a.Municipality),
 			PostalCode: a.Postcode,
-			// About 100 m, as for the browser's location: enough to find refuges.
+			// About 100 m, as for the browser's location: enough to find associations.
 			Lat: round(lat),
 			Lng: round(lng),
 		})

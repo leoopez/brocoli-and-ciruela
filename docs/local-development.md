@@ -42,43 +42,67 @@ Don't run `make db-reset` again unless you want a clean database: it deletes all
 
 ## Trying the app
 
-- **You start logged in.** `make web-dev` logs the browser in as a development owner,
+- **You start logged in.** `make web-dev` logs the browser in as a development member,
   `dev@example.com` (password `dev-password`), signing it up the first time, with a default
-  address in Mexico City and 8 mock items listed. Most fit a nearby demo refuge's need, so
-  "Offer to a refuge" can be tried at once. The items are listed again whenever the user has
+  address in Mexico City and 8 mock items listed. Most fit a nearby demo association's need, so
+  "Offer to an association" can be tried at once. The items are listed again whenever the user has
   none. It needs the API running first. If the API isn't up, the app starts
   logged out. Logging out, or in as someone else, lasts until the next `make web-dev`.
   `DEV_LOGIN=off make web-dev` turns it off; `DEV_USER_EMAIL` and `DEV_USER_PASSWORD` pick
   another user.
 - **Sign up** for a new account to try sign-up itself. The sample users have no password, so
   you can't log in as them.
-- **"Use my location"** searches 15 km around you. The only sample refuge is in Madrid, so elsewhere you'll see no results. To add a refuge near you, put your own coordinates in this command (longitude first) and your two-letter country code in place of `ES`:
+- **"Use my location"** searches 15 km around you, and shows only verified associations. Outside Mexico City and Madrid you'll see none. To add one near you, put your own coordinates in this command (longitude first) and your two-letter country code in place of `ES`:
 
   ```sh
   docker compose exec db psql -U postgres -c \
-    "INSERT INTO refuges (name, city, country, location, verified_at)
-     VALUES ('Test Refuge', 'My city', 'ES', ST_SetSRID(ST_MakePoint(<lng>, <lat>), 4326)::geography, now());"
+    "INSERT INTO associations (name, city, country, location, status)
+     VALUES ('Test Association', 'My city', 'ES', ST_SetSRID(ST_MakePoint(<lng>, <lat>), 4326)::geography, 'verified');"
   ```
+
+## Trying associations and staff review
+
+An association signs up through its own process, and staff verify it before members can
+see it.
+
+1. **Register an association.** Log out, open
+   [localhost:5173/associations/signup](http://localhost:5173/associations/signup), create
+   the account, then fill in the association's details and address. It shows "Waiting for
+   review", and members can't see it yet.
+2. **Make a staff account.** Sign up a normal account, or use one you have, then promote it:
+
+   ```sh
+   make staff EMAIL=you@example.com
+   ```
+
+   Log in as it again; the header now shows **Review associations**.
+3. **Review it.** Verify the association, or ask for changes with a note. The association
+   sees the note on its page, and editing its details sends it back for review. Once verified,
+   it appears in members' searches.
+
+The demo data adds two pending associations, Albergue Patas Felices and Refugio Bigotes
+Azcapotzalco, so the review queue has something in it straight away.
 
 ## Demo data in Mexico City
 
 Each time the API starts, `make api-up` or `make run`, it makes sure Mexico City has
-100 made-up owners. They're spread across 20 neighbourhoods, each with a home address and
-1 to 4 items listed. Five demo refuges, with needs, are added too. It only adds what is
+100 made-up members. They're spread across 20 neighbourhoods, each with a home address and
+1 to 4 items listed. Five demo associations, with needs, are added too: three verified, and
+two pending review. It only adds what is
 missing, so a restart never duplicates anything. The API logs `demo data ready` with what
 it added.
 
 - **See it:** after you log in, open the home page, and give the browser a Mexico City
   location (in Chrome: DevTools → More tools → Sensors → Location, for example
   19.419, -99.162). Or save a Mexico City default address on the Account page.
-- **More or fewer owners:** `DEMO_USERS=300 make run`, or `DEMO_USERS=300 make api-up`.
-  Raising the number adds only the new owners. Lowering it removes nobody.
+- **More or fewer members:** `DEMO_USERS=300 make run`, or `DEMO_USERS=300 make api-up`.
+  Raising the number adds only the new members. Lowering it removes nobody.
 - **Off:** `DEMO_USERS=0`. It's off by default outside `make run` and Docker Compose, so
   production never gets demo data.
 - **Remove it:** `make db-reset`, or delete the users whose email starts with
   `demo-mexico-city-` (their locations and items go with them).
 
-Demo owners have no password, so nobody can log in as them. The data lives in
+Demo members have no password, so nobody can log in as them. The data lives in
 [internal/demo](../internal/demo), where another city can be added to `Areas` and picked
 with `DEMO_AREA`.
 

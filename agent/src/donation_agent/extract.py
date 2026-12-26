@@ -8,7 +8,7 @@ from donation_agent.answers import ModelAnswerError, check_complete
 from donation_agent.schemas import Extraction
 
 SYSTEM = """\
-You read messages from pet owners who want to donate pet accessories to animal refuges, and \
+You read messages from pet owners who want to donate pet accessories to animal associations, and \
 list the items they are giving away. Messages can be in any language. Write titles in the \
 language of the message.
 

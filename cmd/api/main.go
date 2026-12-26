@@ -97,6 +97,6 @@ func seedDemo(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool, cfg con
 	}
 	log.Info("demo data ready", "area", cfg.DemoArea, "owners", cfg.DemoUsers,
 		"added_owners", res.Owners, "added_items", res.Items,
-		"added_refuges", res.Refuges, "added_needs", res.Needs,
+		"added_associations", res.Associations, "added_needs", res.Needs,
 		"duration_ms", time.Since(start).Milliseconds())
 }

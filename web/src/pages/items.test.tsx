@@ -18,12 +18,12 @@ const bed: Item = {
 }
 const need: NearbyNeed = {
   id: 'n1', title: 'Dog beds for winter', description: 'For the outdoor kennels', category: 'beds',
-  species: 'dog', size: null, urgency: 'high', still_needed: 5, refuge_id: 'r1', refuge_name: 'Sample Refuge',
-  refuge_verified: true, distance_m: 2992,
+  species: 'dog', size: null, urgency: 'high', still_needed: 5, association_id: 'r1', association_name: 'Sample Refuge',
+  distance_m: 2992,
 }
 const offer: Match = {
   id: 'm1', status: 'proposed', quantity: 2, item_id: 'i1', item_title: 'Medium dog bed', need_id: 'n1',
-  need_title: 'Dog beds for winter', refuge_id: 'r1', refuge_name: 'Sample Refuge', created_at: '2026-12-21T10:00:00Z',
+  need_title: 'Dog beds for winter', association_id: 'r1', association_name: 'Sample Refuge', created_at: '2026-12-21T10:00:00Z',
 }
 
 function sent(fetchMock: ReturnType<typeof mockApi>, key: string) {
@@ -42,9 +42,9 @@ describe('my items', () => {
     const rows = await screen.findAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Medium dog bed')
     expect(rows[0]).toHaveTextContent('Dog · Medium · Good · 2 items')
-    expect(rows[0]).toHaveTextContent('Offered to Sample Refuge: waiting for the refuge')
-    expect(within(rows[0]).queryByRole('link', { name: 'Offer to a refuge' })).not.toBeInTheDocument()
-    expect(within(rows[1]).getByRole('link', { name: 'Offer to a refuge' })).toHaveAttribute('href', '/items/i2/offer')
+    expect(rows[0]).toHaveTextContent('Offered to Sample Refuge: waiting for the association')
+    expect(within(rows[0]).queryByRole('link', { name: 'Offer to an association' })).not.toBeInTheDocument()
+    expect(within(rows[1]).getByRole('link', { name: 'Offer to an association' })).toHaveAttribute('href', '/items/i2/offer')
   })
 
   it('is in the menu for owners', async () => {
@@ -112,7 +112,7 @@ describe('listing an item', () => {
 })
 
 describe('offering an item', () => {
-  it('offers it to a refuge that needs it', async () => {
+  it('offers it to an association that needs it', async () => {
     let matches: Match[] = []
     const fetchMock = mockApi({
       ...me,

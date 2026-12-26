@@ -23,7 +23,7 @@ const approval: AssistantTurn = {
     {
       item: { category: 'beds', title: 'Dog bed', species: 'dog', size: 'm', condition: 'good', quantity: 2 },
       description: 'A washable bed.',
-      offer: { need_title: 'Dog beds', refuge_name: 'Sample Refuge', refuge_verified: true, distance_m: 2992, quantity: 2 },
+      offer: { need_title: 'Dog beds', association_name: 'Sample Refuge', distance_m: 2992, quantity: 2 },
     },
     {
       item: { category: 'toys', title: 'Ball', species: null, size: null, condition: 'new', quantity: 1 },

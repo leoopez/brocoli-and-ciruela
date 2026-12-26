@@ -14,12 +14,14 @@ export function Layout() {
         <nav aria-label="Main">
           {loading ? null : user ? (
             <>
-              {user.role !== 'refuge_staff' && (
+              {user.role === 'member' && (
                 <>
                   <NavLink to="/assistant">Assistant</NavLink>
                   <NavLink to="/items">My items</NavLink>
                 </>
               )}
+              {user.role === 'association' && <NavLink to="/association">My association</NavLink>}
+              {user.role === 'staff' && <NavLink to="/staff">Review associations</NavLink>}
               <NavLink to="/account">{user.display_name}</NavLink>
             </>
           ) : (
@@ -35,7 +37,7 @@ export function Layout() {
       <main className="main">
         <Outlet />
       </main>
-      <footer className="footer muted">Unused pet gear, a second life at local refuges.</footer>
+      <footer className="footer muted">Unused pet gear, a second life at local animal associations.</footer>
     </div>
   )
 }

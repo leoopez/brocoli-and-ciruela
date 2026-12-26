@@ -1,5 +1,5 @@
-// Package demo fills a development database with made-up owners, their
-// items and nearby refuges, so the app has something to show in a city.
+// Package demo fills a development database with made-up members, their
+// items and nearby associations, so the app has something to show in a city.
 //
 // The API runs Seed at startup when DEMO_USERS is set. It is safe to run on
 // every start: it adds only what is missing, and the same index always makes
@@ -66,10 +66,10 @@ func MakeOwner(a Area, i int) Owner {
 
 // Result says what Seed added.
 type Result struct {
-	Owners, Items, Refuges, Needs int
+	Owners, Items, Associations, Needs int
 }
 
-// Seed makes sure the area has its demo refuges and owners 1 to owners, each
+// Seed makes sure the area has its demo associations and owners 1 to owners, each
 // with a default pickup location and items. Demo owners have no password, so
 // nobody can log in as them.
 func Seed(ctx context.Context, pool *pgxpool.Pool, a Area, owners int) (Result, error) {
@@ -83,9 +83,9 @@ func Seed(ctx context.Context, pool *pgxpool.Pool, a Area, owners int) (Result, 
 		if err != nil {
 			return err
 		}
-		for _, r := range a.Refuges {
-			if err := seedRefuge(ctx, tx, a, r, categories, &res); err != nil {
-				return fmt.Errorf("refuge %q: %w", r.Name, err)
+		for _, as := range a.Associations {
+			if err := seedAssociation(ctx, tx, a, as, categories, &res); err != nil {
+				return fmt.Errorf("association %q: %w", as.Name, err)
 			}
 		}
 		for i := 1; i <= owners; i++ {
@@ -125,15 +125,16 @@ func categoryIDs(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
 	return ids, nil
 }
 
-func seedRefuge(ctx context.Context, tx pgx.Tx, a Area, r Refuge, categories map[string]string, res *Result) error {
+func seedAssociation(ctx context.Context, tx pgx.Tx, a Area, as Association, categories map[string]string, res *Result) error {
 	var id string
 	err := tx.QueryRow(ctx, `
-		INSERT INTO refuges (name, city, country, location, verified_at)
+		INSERT INTO associations (name, city, country, location, status, reviewed_at)
 		SELECT $1, $2, $3, ST_SetSRID(ST_MakePoint($5, $4), 4326)::geography,
+		       CASE WHEN $6 THEN 'verified' ELSE 'pending' END::association_status,
 		       CASE WHEN $6 THEN now() END
-		WHERE NOT EXISTS (SELECT 1 FROM refuges WHERE name = $1 AND country = $3)
+		WHERE NOT EXISTS (SELECT 1 FROM associations WHERE name = $1 AND country = $3)
 		RETURNING id::text`,
-		r.Name, a.City, a.Country, r.At.Lat, r.At.Lng, r.Verified,
+		as.Name, a.City, a.Country, as.At.Lat, as.At.Lng, as.Verified,
 	).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil // seeded on an earlier start
@@ -141,13 +142,13 @@ func seedRefuge(ctx context.Context, tx pgx.Tx, a Area, r Refuge, categories map
 	if err != nil {
 		return err
 	}
-	res.Refuges++
-	for _, n := range r.Needs {
+	res.Associations++
+	for _, n := range as.Needs {
 		if categories[n.Category] == "" {
 			return fmt.Errorf("category %q is missing", n.Category)
 		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO needs (refuge_id, category_id, title, species, size, quantity_requested, urgency)
+			INSERT INTO needs (association_id, category_id, title, species, size, quantity_requested, urgency)
 			VALUES ($1, $2, $3, $4::pet_species, NULLIF($5, '')::item_size, $6, $7::need_urgency)`,
 			id, categories[n.Category], n.Title, n.Species, n.Size, n.Quantity, n.Urgency)
 		if err != nil {
@@ -161,7 +162,7 @@ func seedRefuge(ctx context.Context, tx pgx.Tx, a Area, r Refuge, categories map
 func seedOwner(ctx context.Context, tx pgx.Tx, a Area, o Owner, categories map[string]string, res *Result) error {
 	var userID string
 	err := tx.QueryRow(ctx, `
-		INSERT INTO users (email, display_name, role) VALUES ($1, $2, 'owner')
+		INSERT INTO users (email, display_name, role) VALUES ($1, $2, 'member')
 		ON CONFLICT (email) DO NOTHING
 		RETURNING id::text`, o.Email, o.DisplayName).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {

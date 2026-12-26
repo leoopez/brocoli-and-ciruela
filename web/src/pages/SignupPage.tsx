@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import type { SignupInput } from '../api/endpoints'
 import { useAuth } from '../auth/context'
 import { FormError } from '../components/FormError'
 
@@ -23,25 +22,14 @@ export function SignupPage() {
       email: String(form.get('email')),
       password: String(form.get('password')),
       display_name: String(form.get('display_name')),
-      role: form.get('role') as SignupInput['role'],
     })
   }
 
   return (
     <section className="card narrow">
       <h1>Create an account</h1>
+      <p className="muted">Give away pet gear you no longer use to animal associations near you.</p>
       <form onSubmit={onSubmit} className="form">
-        <fieldset className="choices">
-          <legend>I want to</legend>
-          <label className="choice">
-            <input type="radio" name="role" value="owner" defaultChecked />
-            Give away pet gear I no longer use
-          </label>
-          <label className="choice">
-            <input type="radio" name="role" value="refuge_staff" />
-            Get supplies for a refuge I work at
-          </label>
-        </fieldset>
         <label>
           Your name
           <input name="display_name" autoComplete="name" required maxLength={80} />
@@ -74,6 +62,9 @@ export function SignupPage() {
       </form>
       <p className="muted">
         Already have an account? <Link to="/login">Log in</Link>
+      </p>
+      <p className="muted">
+        Signing up for an animal association? <Link to="/associations/signup">Register the association</Link>
       </p>
     </section>
   )

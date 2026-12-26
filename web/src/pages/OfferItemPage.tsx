@@ -21,7 +21,7 @@ export function OfferItemPage() {
   if (error) body = <FormError error={error} />
   else if (items.isPending || matches.isPending || locations.isPending) body = <p className="muted">Loading…</p>
   else if (!item) body = <p>This item doesn't exist, or it isn't yours.</p>
-  else if (activeOffer) body = <p>This item is already offered to {activeOffer.refuge_name}.</p>
+  else if (activeOffer) body = <p>This item is already offered to {activeOffer.association_name}.</p>
   else if (item.status !== 'available') body = <p>Only available items can be offered.</p>
   else if (!pickup) body = <p>Add a pickup location first, by listing an item.</p>
   else body = <Needs item={item} pickup={pickup} />
@@ -57,19 +57,19 @@ function Needs({ item, pickup }: { item: Item; pickup: PickupLocation }) {
     mutationFn: (need: NearbyNeed) => donationsApi.proposeMatch({ item_id: item.id, need_id: need.id }),
     onSuccess: async (match) => {
       await queryClient.invalidateQueries({ queryKey: ['matches'] })
-      navigate('/items', { state: { offeredTo: match.refuge_name } })
+      navigate('/items', { state: { offeredTo: match.association_name } })
     },
   })
 
   return (
     <>
       <p className="muted">
-        Requests from refuges within 15 km of {pickup.label} that this item fits, most urgent first.
+        Requests from associations within 15 km of {pickup.label} that this item fits, most urgent first.
       </p>
       {needs.isPending && <p className="muted">Searching…</p>}
       <FormError error={needs.error ?? offer.error} />
       {needs.data?.length === 0 && (
-        <p>No refuge nearby is asking for this right now. Your item stays listed, so you can try again later.</p>
+        <p>No association nearby is asking for this right now. Your item stays listed, so you can try again later.</p>
       )}
       {needs.data && needs.data.length > 0 && (
         <ul className="item-list">
@@ -81,8 +81,7 @@ function Needs({ item, pickup }: { item: Item; pickup: PickupLocation }) {
                   <strong>{need.title}</strong>
                   {need.urgency === 'high' && <span className="badge badge-warn">{urgencyLabels.high}</span>}
                   <div>
-                    {need.refuge_name}
-                    {need.refuge_verified && <span className="badge">Verified</span>}
+                    {need.association_name}
                     <span className="muted"> · {formatDistance(need.distance_m)}</span>
                   </div>
                   <div className="muted">
@@ -99,7 +98,7 @@ function Needs({ item, pickup }: { item: Item; pickup: PickupLocation }) {
                   className="button button-small"
                   disabled={offer.isPending}
                   onClick={() => offer.mutate(need)}
-                  aria-label={`Offer ${count} to ${need.refuge_name}: ${need.title}`}
+                  aria-label={`Offer ${count} to ${need.association_name}: ${need.title}`}
                 >
                   {offer.isPending && offer.variables?.id === need.id ? 'Sending…' : `Offer ${count}`}
                 </button>

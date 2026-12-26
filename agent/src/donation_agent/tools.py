@@ -21,7 +21,7 @@ TOOLS: list[dict[str, Any]] = [
     _tool("list_categories", "List the item categories the app knows, with their slugs.", {}),
     _tool(
         "search_needs",
-        "Find what animal refuges near the owner are asking for, most urgent first. "
+        "Find what animal associations near the owner are asking for, most urgent first. "
         "Uses the owner's saved pickup location. Leave out a filter you don't know.",
         {
             "category": {"type": "string", "enum": list(get_args(Category))},

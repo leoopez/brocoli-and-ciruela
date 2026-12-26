@@ -5,7 +5,7 @@ COMPOSE  := docker compose
 MIGRATE  := $(COMPOSE) run --rm migrate
 PSQL     := $(COMPOSE) exec -T db psql -U postgres -v ON_ERROR_STOP=1
 
-.PHONY: db-up db-down db-reset migrate rollback seed run api-up api-down api-logs test test-db fmt vet build web-install web-dev web-test agent-install agent-serve agent-up agent-down agent-logs agent-setup agent-check agent-test agent-eval
+.PHONY: db-up db-down db-reset staff migrate rollback seed run api-up api-down api-logs test test-db fmt vet build web-install web-dev web-test agent-install agent-serve agent-up agent-down agent-logs agent-setup agent-check agent-test agent-eval
 
 db-up:        ## Start Postgres + PostGIS
 	$(COMPOSE) up -d --wait db
@@ -23,6 +23,11 @@ seed:         ## Load development sample data
 	$(PSQL) < db/seed.sql
 
 db-reset: db-down db-up migrate seed  ## Fresh database with sample data
+
+staff:        ## Make an account platform staff, who verify associations: make staff EMAIL=you@example.com
+	@test -n "$(EMAIL)" || { echo "usage: make staff EMAIL=you@example.com"; exit 1; }
+	@echo "UPDATE users SET role = 'staff' WHERE email = :'email' RETURNING email, role;" \
+	  | $(PSQL) -v email='$(EMAIL)'
 
 DEMO_USERS ?= 100
 

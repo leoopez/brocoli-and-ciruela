@@ -82,7 +82,7 @@ export function AssistantPage() {
 
       <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation">
         <p className="bubble bubble-assistant">
-          Tell me what you'd like to give away, in your own words. I'll find refuges near you that need it, and I won't
+          Tell me what you'd like to give away, in your own words. I'll find associations near you that need it, and I won't
           list or offer anything until you say yes.
         </p>
         {entries.map((entry) => (
@@ -169,8 +169,8 @@ function Plan({ proposals }: { proposals: AssistantProposal[] }) {
               <div>{p.description}</div>
               <div className="muted">
                 {p.offer
-                  ? `Offer ${p.offer.quantity} to ${p.offer.refuge_name}, ${formatDistance(p.offer.distance_m)} away: “${p.offer.need_title}”`
-                  : 'No refuge nearby is asking for this, so I would only list it.'}
+                  ? `Offer ${p.offer.quantity} to ${p.offer.association_name}, ${formatDistance(p.offer.distance_m)} away: “${p.offer.need_title}”`
+                  : 'No association nearby is asking for this, so I would only list it.'}
               </div>
             </li>
           )

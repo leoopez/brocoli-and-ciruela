@@ -43,25 +43,25 @@ describe('auth flows', () => {
     expect(session.getToken()).toBeNull()
   })
 
-  it('signs up as refuge staff', async () => {
+  it('signs up as a member, with no role to pick', async () => {
     const fetchMock = mockApi({
-      'POST /v1/auth/signup': () => ({ status: 201, body: { ...authResponse, user: { ...sampleUser, role: 'refuge_staff' } } }),
+      'POST /v1/auth/signup': () => ({ status: 201, body: authResponse }),
+      'GET /v1/locations': () => ({ status: 200, body: { data: [] } }),
     })
     renderApp('/signup')
 
-    await userEvent.click(await screen.findByLabelText(/supplies for a refuge/))
-    await userEvent.type(screen.getByLabelText('Your name'), 'Ana')
+    await userEvent.type(await screen.findByLabelText('Your name'), 'Ana')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Email'), 'ana@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'correct horse')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
 
-    expect(await screen.findByText('Refuge staff')).toBeInTheDocument()
+    expect(await screen.findByText('Member')).toBeInTheDocument()
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(String(init.body))).toEqual({
       email: 'ana@example.com',
       password: 'correct horse',
       display_name: 'Ana',
-      role: 'refuge_staff',
     })
   })
 

@@ -22,9 +22,6 @@ const (
 	maxEmailLen    = 254
 )
 
-// Roles a person can pick at sign-up. Admins are made by hand.
-var signupRoles = map[string]bool{"owner": true, "refuge_staff": true}
-
 type authResponse struct {
 	User      store.User `json:"user"`
 	Token     string     `json:"token"`
@@ -35,19 +32,20 @@ type signupRequest struct {
 	Email       string `json:"email"`
 	Password    string `json:"password"`
 	DisplayName string `json:"display_name"`
-	Role        string `json:"role"`
 }
 
+// signup creates a member account: everyone who donates and buys.
 func (s *server) signup(w http.ResponseWriter, r *http.Request) {
+	s.signupAs(w, r, roleMember)
+}
+
+func (s *server) signupAs(w http.ResponseWriter, r *http.Request, role string) {
 	var req signupRequest
 	if !decodeJSON(w, r, &req) {
 		return
 	}
 	req.Email = strings.TrimSpace(req.Email)
 	req.DisplayName = strings.TrimSpace(req.DisplayName)
-	if req.Role == "" {
-		req.Role = "owner"
-	}
 	if msg := validateSignup(req); msg != "" {
 		writeError(w, http.StatusBadRequest, "invalid_body", msg)
 		return
@@ -57,7 +55,7 @@ func (s *server) signup(w http.ResponseWriter, r *http.Request) {
 		Email:        req.Email,
 		PasswordHash: auth.HashPassword(req.Password),
 		DisplayName:  req.DisplayName,
-		Role:         req.Role,
+		Role:         role,
 	})
 	if errors.Is(err, store.ErrEmailTaken) {
 		writeError(w, http.StatusConflict, "email_taken", "an account with this email already exists")
@@ -79,9 +77,6 @@ func validateSignup(req signupRequest) string {
 	}
 	if n := utf8.RuneCountInString(req.DisplayName); n == 0 || n > maxNameLen {
 		return "display_name must be 1 to 80 characters"
-	}
-	if !signupRoles[req.Role] {
-		return "role must be owner or refuge_staff"
 	}
 	return ""
 }

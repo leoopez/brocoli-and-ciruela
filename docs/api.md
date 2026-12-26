@@ -40,6 +40,30 @@ Authorization: Bearer bcs_…
 - A missing, unknown or expired token gets `401 unauthorized` with a `WWW-Authenticate: Bearer` header.
 - Login gives the same `401 invalid_credentials` for an unknown email, a wrong password or an account with no password, and takes about the same time in each case. Sign-up does reveal that an email is registered (`409 email_taken`).
 
+### Roles
+
+Every account has one `role`, and the API checks it on every route that needs a token. A token with the wrong role gets `403 forbidden`.
+
+| Role | How it's created | Can |
+|---|---|---|
+| `member` | `POST /v1/auth/signup` | Donate: pickup locations, items and offers |
+| `association` | `POST /v1/auth/signup/association` | Register one association and edit it. Members see the association only once staff verify it. |
+| `staff` | By hand: `make staff EMAIL=…` | Review associations |
+
+An association moves through these statuses:
+
+| Status | Staff can move it to |
+|---|---|
+| `pending` | `verified`, `rejected` |
+| `rejected` | `verified`. The association's own edit also sends it back to `pending`. |
+| `verified` | `suspended` |
+| `suspended` | `verified` |
+
+- **pending:** waiting for staff. New associations start here, and a rejected one comes back here when it edits its details.
+- **verified:** public. It shows in `GET /v1/associations/nearby`, its needs show in `GET /v1/needs/nearby`, and members can offer to them.
+- **rejected:** staff asked for changes; `review_note` says which.
+- **suspended:** hidden again by staff, and it can't edit its details. Its needs stop taking offers.
+
 ## Endpoints
 
 ### `GET /healthz`
@@ -50,17 +74,19 @@ Readiness. Returns `200` if the database answers within 2 seconds, `503` if not.
 
 ### `POST /v1/auth/signup`
 
+Creates a `member` account.
+
 ```json
-{"email": "ana@example.com", "password": "at least 8 characters", "display_name": "Ana", "role": "owner"}
+{"email": "ana@example.com", "password": "at least 8 characters", "display_name": "Ana"}
 ```
 
-`role` is `owner` (the default) or `refuge_staff`. Admin accounts can't be created through the API. Email is case-insensitive. Password must be 8 to 128 characters, display name 1 to 80.
+Email is case-insensitive. Password must be 8 to 128 characters, display name 1 to 80. There is no `role` field: sending one is `400 invalid_body`.
 
 Returns `201`:
 
 ```json
 {
-  "user": {"id": "…", "email": "ana@example.com", "display_name": "Ana", "role": "owner",
+  "user": {"id": "…", "email": "ana@example.com", "display_name": "Ana", "role": "member",
            "email_verified": false, "created_at": "…"},
   "token": "bcs_…",
   "expires_at": "2027-01-17T11:24:20Z"
@@ -68,6 +94,9 @@ Returns `201`:
 ```
 
 Errors: `400 invalid_body`, `409 email_taken`.
+
+### `POST /v1/auth/signup/association`
+Same body and answers as `POST /v1/auth/signup`, but creates an `association` account. It is step 1 of an association's sign-up; step 2 is `POST /v1/associations`, once the account can search for its address with `GET /v1/geocode`.
 
 ### `POST /v1/auth/login`
 
@@ -90,8 +119,8 @@ All item categories, sorted by name.
 {"data": [{"id": "…", "slug": "beds", "name": "Beds", "parent_id": null}]}
 ```
 
-### `GET /v1/refuges/nearby`
-Refuges within a radius of a point, nearest first. Soft-deleted refuges are excluded.
+### `GET /v1/associations/nearby`
+Verified associations within a radius of a point, nearest first. Pending, rejected, suspended and deleted ones are left out.
 
 | Query | Required | Range | Default |
 |---|---|---|---|
@@ -104,14 +133,14 @@ Refuges within a radius of a point, nearest first. Soft-deleted refuges are excl
 {"data": [{
   "id": "…", "name": "Sample Refuge", "city": "Madrid", "country": "ES",
   "lat": 40.4168, "lng": -3.7038, "distance_m": 2992,
-  "verified": true, "open_needs": 1
+  "open_needs": 1
 }]}
 ```
 
-`open_needs` counts needs that are `open` or `partially_fulfilled`. Refuge locations are public, so exact coordinates are returned. Owner and item locations never are (see [database.md](database.md#design-decisions)).
+`open_needs` counts needs that are `open` or `partially_fulfilled`. Association locations are public, so exact coordinates are returned. Member and item locations never are (see [database.md](database.md#design-decisions)).
 
 ### `GET /v1/needs/nearby`
-What refuges near a point are asking for: most urgent first, then nearest. Closed, fulfilled and expired needs are excluded.
+What verified associations near a point are asking for: most urgent first, then nearest. Closed, fulfilled and expired needs are excluded.
 
 Takes `lat`, `lng`, `radius_m` and `limit` as above, plus optional filters that describe the item on offer:
 
@@ -125,11 +154,11 @@ Takes `lat`, `lng`, `radius_m` and `limit` as above, plus optional filters that 
 {"data": [{
   "id": "…", "title": "Dog beds for winter", "description": null,
   "category": "beds", "species": "dog", "size": null, "urgency": "high", "still_needed": 5,
-  "refuge_id": "…", "refuge_name": "Sample Refuge", "refuge_verified": true, "distance_m": 2992
+  "association_id": "…", "association_name": "Sample Refuge", "distance_m": 2992
 }]}
 ```
 
-The routes below all need a token, and only ever show or use the logged-in user's own locations, items and offers.
+The routes below, up to `GET /v1/matches`, need a `member` token, and only ever show or use that member's own locations, items and offers. `GET /v1/geocode` also takes an `association` token.
 
 ### `POST /v1/locations`
 Adds a place to hand items off from.
@@ -138,13 +167,13 @@ Adds a place to hand items off from.
 {"label": "Home", "lat": 40.441, "lng": -3.6883, "city": "Madrid", "postal_code": "28006", "is_default": true}
 ```
 
-Only `lat` and `lng` are required; `label` defaults to `Home`. The first location is always the default. A later one with `is_default: true` takes over. Returns `201` with the location. Exact coordinates are returned only here and in `GET /v1/locations`, to their owner.
+Only `lat` and `lng` are required; `label` defaults to `Home`. The first location is always the default. A later one with `is_default: true` takes over. Returns `201` with the location. Exact coordinates are returned only here and in `GET /v1/locations`, to the member they belong to.
 
 ### `GET /v1/locations`
 Your pickup locations, default first.
 
 ### `GET /v1/geocode`
-Places matching a typed address, for owners who don't share their browser's location. Takes `q`, 3 to 200 characters. Saves nothing: send the chosen place to `POST /v1/locations`.
+Places matching a typed address, for members who don't share their browser's location and for associations registering theirs. Takes `q`, 3 to 200 characters. Saves nothing: send the chosen place to `POST /v1/locations`.
 
 ```json
 {"data": [{"name": "Calle de Serrano 1, Madrid, España", "city": "Madrid", "postal_code": "28001", "lat": 40.421, "lng": -3.688}]}
@@ -177,23 +206,69 @@ Returns `201` with the item. Errors: `400 invalid_body`, `422 category_not_found
 Your items, newest first. Optional `limit`, 1 to 100, default 20.
 
 ### `POST /v1/matches`
-Offers one of your items to the refuge behind a need.
+Offers one of your items to the association behind a need.
 
 ```json
 {"item_id": "…", "need_id": "…", "quantity": 1}
 ```
 
-Without `quantity`, it offers as many as the item has and the need still wants. Returns `201` with the match in status `proposed`. The item stays `available` until the refuge accepts.
+Without `quantity`, it offers as many as the item has and the need still wants. Returns `201` with the match in status `proposed`. The item stays `available` until the association accepts.
 
 | Error | Meaning |
 |---|---|
 | `404 item_not_found` | No such item, or it isn't yours |
 | `404 need_not_found` | No such need |
 | `409 item_unavailable` | The item is reserved, donated, withdrawn or past its date |
-| `409 need_closed` | The need is fulfilled, closed or expired |
+| `409 need_closed` | The need is fulfilled, closed or expired, or its association is no longer verified |
 | `409 already_offered` | The item already has an active offer, so retrying is safe |
 | `422 not_compatible` | Category, species or size doesn't fit. An item with no size doesn't fit a need that names one. |
 | `422 quantity_too_large` | More than the item has or the need still wants |
 
 ### `GET /v1/matches`
 Offers you've made, newest first. Optional `limit`, 1 to 100, default 20.
+
+### Associations (needs an `association` token)
+
+#### `POST /v1/associations`
+Registers the account's association, in status `pending`. An account has at most one.
+
+```json
+{
+  "name": "Patitas Unidas", "legal_name": "Patitas Unidas A.C.", "tax_id": "PUA123456AB1",
+  "description": "…", "website": "https://patitas.example",
+  "contact_email": "hola@patitas.example", "contact_phone": "55 1234 5678",
+  "address_line": "Calle Colima 100, Roma Norte", "city": "Ciudad de México", "region": "CDMX",
+  "postal_code": "06700", "country": "MX", "lat": 19.419, "lng": -99.162
+}
+```
+
+Only `name`, `lat` and `lng` are required. `country` is a two-letter code and defaults to `MX`; `tax_id` (the RFC in Mexico) is stored in capitals; `website` must be `http` or `https`. Returns `201` with the association:
+
+```json
+{
+  "id": "…", "name": "Patitas Unidas", "…": "the fields above",
+  "status": "pending", "review_note": null, "reviewed_at": null, "created_at": "…",
+  "account_email": "lucia@example.com", "account_name": "Lucía"
+}
+```
+
+Errors: `400 invalid_body`, `409 association_exists`.
+
+#### `GET /v1/associations/mine`
+The account's association, with its `status` and staff's `review_note`. `404 no_association` until it is registered.
+
+#### `PUT /v1/associations/mine`
+Replaces the details, with the same body as `POST /v1/associations`. A `rejected` association goes back to `pending` for another review; a `verified` one stays verified. Errors: `404 no_association`, `409 suspended`.
+
+### Staff (needs a `staff` token)
+
+#### `GET /v1/staff/associations`
+Associations for review, oldest first, so the longest-waiting come first. Optional `status` (`pending`, `verified`, `rejected` or `suspended`; all when left out) and `limit`, 1 to 100, default 20.
+
+#### `POST /v1/staff/associations/{id}/review`
+
+```json
+{"status": "rejected", "note": "Falta el RFC de la asociación."}
+```
+
+`status` is `verified`, `rejected` or `suspended`. `note` is shown to the association, up to 500 characters, and is required unless verifying. The allowed moves are in [Roles](#roles). Returns `200` with the association. Errors: `404 association_not_found`, `409 invalid_transition`.

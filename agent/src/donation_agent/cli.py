@@ -36,7 +36,7 @@ def setup(settings: Settings) -> None:
     if api.locations():
         print("pickup location already exists")
     else:
-        # About 3 km from the sample refuge in db/seed.sql.
+        # About 3 km from the sample association in db/seed.sql.
         api.create_location(label="Home", city="Madrid", lat=40.441, lng=-3.6883)
         print("created a pickup location in Madrid")
 
@@ -90,9 +90,9 @@ def reply(pause: dict) -> str | bool:
         if need:
             count = min(item["quantity"], need["still_needed"])
             km = need["distance_m"] / 1000
-            print(f"  Offer {count} to {need['refuge_name']}, {km:.1f} km: {need['title']}")
+            print(f"  Offer {count} to {need['association_name']}, {km:.1f} km: {need['title']}")
         else:
-            print("  No refuge nearby is asking for this. It will only be listed.")
+            print("  No association nearby is asking for this. It will only be listed.")
     return input("\nList these items and send the offers? [y/N] ").strip().lower() in ("y", "yes")
 
 
@@ -108,7 +108,7 @@ def summary(state: dict) -> str:
         line = proposal["item"]["title"] + ": "
         line += "listed" if proposal["item_id"] else "not listed"
         if proposal["offered"]:
-            line += f", offered to {proposal['need']['refuge_name']}"
+            line += f", offered to {proposal['need']['association_name']}"
         if proposal["error"]:
             line += f" ({proposal['error']})"
         lines.append(line)
@@ -144,8 +144,8 @@ def main() -> None:
     commands.add_parser("eval", help="score extract() on evals/examples.jsonl")
     for name, text in [
         ("extract", "turn a message into items"),
-        ("loop", "answer a question about what refuges need"),
-        ("graph", "list items and offer them to refuges, asking before any change"),
+        ("loop", "answer a question about what associations need"),
+        ("graph", "list items and offer them to associations, asking before any change"),
     ]:
         commands.add_parser(name, help=text).add_argument("message")
 

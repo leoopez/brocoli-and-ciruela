@@ -18,7 +18,7 @@ from donation_agent import telemetry
 from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.schemas import Extraction
 
-# Where a refuge would care about the size. Nobody is asked the size of a ball.
+# Where an association would care about the size. Nobody is asked the size of a ball.
 SIZED_CATEGORIES = {"collars", "harnesses", "beds", "carriers", "crates", "clothing"}
 
 

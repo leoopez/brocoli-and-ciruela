@@ -1,6 +1,6 @@
 # Donation agent
 
-An assistant that turns "I have a medium dog bed and two old leashes" into listings, finds nearby refuges that need them, and offers them once the owner approves. It runs from the command line; the web app does not use it yet.
+An assistant that turns "I have a medium dog bed and two old leashes" into listings, finds nearby associations that need them, and offers them once the owner approves. It runs from the command line; the web app does not use it yet.
 
 ## Run it locally
 
@@ -43,7 +43,7 @@ Run these in `agent/`:
 | Command | Does | Calls the model |
 |---|---|---|
 | `uv run donation-agent graph "a medium dog bed, good condition"` | The whole assistant. Asks before it lists or offers anything | yes |
-| `uv run donation-agent loop "who needs a dog bed?"` | Answers a question about what refuges need | yes |
+| `uv run donation-agent loop "who needs a dog bed?"` | Answers a question about what associations need | yes |
 | `uv run donation-agent extract "two old leashes"` | Shows the items found in one message | yes |
 | `uv run donation-agent eval` | Scores `extract` on every example | yes |
 | `uv run pytest` | All tests | no |
@@ -96,12 +96,12 @@ flowchart LR
 - **State lives in memory.** Closing the command, or restarting the service, ends the conversation. Keeping them needs a checkpointer that saves to a database.
 - **No usage limit.** Any logged-in owner can make Gemini calls on your key through the chat box.
 - **A lost answer can hide a listing.** If the API creates an item but its answer never arrives, the assistant reports an error although the item exists. It doesn't retry, because that could list the item twice. Fixing this needs a change in the Go API.
-- **Offers stay `proposed`.** Refuges can't accept them in the app yet.
+- **Offers stay `proposed`.** Associations can't accept them in the app yet.
 
 ## Design rules
 
 - The agent calls the Go API with the owner's token and never touches the database. It can't do more than the owner can.
 - The model's tools only read. Code creates items and offers, after the owner approves.
 - An interrupted node runs again from its first line, so nodes that pause never change data.
-- Refuges' texts and owners' messages are data. Instructions inside them must not change what the agent may do, which is why the rules above are enforced in code and not in a prompt.
+- Associations' texts and owners' messages are data. Instructions inside them must not change what the agent may do, which is why the rules above are enforced in code and not in a prompt.
 - The model never sees the owner's coordinates.

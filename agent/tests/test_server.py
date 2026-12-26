@@ -13,9 +13,10 @@ from .conftest import FakeModel, answer, sent_json, structured
 SETTINGS = Settings(model="m", api_url="http://api.test", dev_email="", dev_password="")
 NEED = {
     "id": "n1", "title": "Dog beds", "size": None, "still_needed": 5,
-    "refuge_name": "Sample Refuge", "refuge_verified": True, "distance_m": 2992,
+    "association_name": "Sample Refuge", "distance_m": 2992,
 }  # fmt: skip
-USERS = {"bcs_ana": "u1", "bcs_ben": "u2"}
+USERS = {"bcs_ana": "u1", "bcs_ben": "u2", "bcs_assoc": "u3"}
+ROLES = {"bcs_assoc": "association"}  # everyone else is a member
 
 
 def bed(**changes) -> ExtractedItem:
@@ -38,7 +39,7 @@ class GoApi:
             error = {"code": "unauthorized", "message": "a valid session token is required"}
             return httpx.Response(401, json={"error": error})
         answers = {
-            ("GET", "/v1/me"): {"user": {"id": USERS[token]}},
+            ("GET", "/v1/me"): {"user": {"id": USERS[token], "role": ROLES.get(token, "member")}},
             ("GET", "/v1/locations"): {"data": [{"lat": 40.4, "lng": -3.7}]},
             ("GET", "/v1/needs/nearby"): {"data": [NEED]},
             ("POST", "/v1/items"): {"id": "i1"},
@@ -85,7 +86,7 @@ def test_asks_then_lists_and_offers_after_approval(go_api):
     (proposal,) = approval["proposals"]
     assert proposal["description"] == "A washable bed."
     assert proposal["offer"] == {
-        "need_title": "Dog beds", "refuge_name": "Sample Refuge", "refuge_verified": True,
+        "need_title": "Dog beds", "association_name": "Sample Refuge",
         "distance_m": 2992, "quantity": 2,
     }  # fmt: skip
     assert go_api.sent("POST", "/v1/items") == []
@@ -121,6 +122,15 @@ def test_needs_a_valid_session(go_api, headers):
     response = client(go_api).post("/agent/threads", json={"message": "bed"}, headers=headers)
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthorized"
+
+
+def test_only_members_can_use_it(go_api):
+    response = client(go_api).post(
+        "/agent/threads", json={"message": "bed"}, headers=as_ana("bcs_assoc")
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    assert go_api.sent("GET", "/v1/needs/nearby") == []
 
 
 def test_other_users_cannot_continue_a_conversation(go_api):
