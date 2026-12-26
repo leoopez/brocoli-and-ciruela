@@ -188,4 +188,6 @@ With `DB_PORT` set, pass the same value to the other `make` commands that use th
 
 **`make migrate` fails with "already exists"**: the database was set up by hand, outside dbmate, so dbmate doesn't know the tables exist. Start over with `make db-reset`.
 
+**API errors such as `relation "associations" does not exist` or `column "status" does not exist`**: the database was created before December 2026, when the migrations were squashed into one `001_init.sql`. dbmate thinks it's up to date, but the tables are the old ones. Run `make db-reset` (it deletes local data), then restart the API.
+
 **The web app shows "Request failed (502)"**: the web app is running but the API isn't, so the proxy has nowhere to send requests. Start the API with `make api-up` or `make run`. If you moved the API to another port, start the web app with a matching `API_PROXY_TARGET` (see above).

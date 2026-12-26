@@ -8,6 +8,7 @@ Associations will offer the items they receive to members at a very low price. T
 
 ## What is decided
 
+- Money flows one way: a member who buys from an association's shop pays that association. Donating is always free: associations never pay members for the items they give, and a donation (`matches`) has no price.
 - Payment happens in the app, not in cash at pickup.
 - Prices are in Mexican pesos (MXN) to start.
 - The provider is added later, behind one small interface, so the shop can be built and tested first.

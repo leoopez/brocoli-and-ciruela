@@ -3,7 +3,7 @@
 Brocoli & Ciruela links two sides. **Members** give away pet accessories they no longer use, and **associations** (animal shelters and rescues) post what they need. An association signs up separately and is public only once platform staff verify it. The database records both sides, the location of each, and every agreed donation from proposal to handoff.
 
 - **Engine:** PostgreSQL 14+ with PostGIS 3+ (plus `pgcrypto` and `citext`)
-- **Schema:** [`db/migrations/`](../db/migrations/), applied in order by dbmate. [`003_associations.sql`](../db/migrations/003_associations.sql) renamed refuges to associations and added their review; [`004_listings.sql`](../db/migrations/004_listings.sql) added their shops.
+- **Schema:** [`db/migrations/001_init.sql`](../db/migrations/001_init.sql), applied by dbmate. It builds the current schema in one step; later changes go in new numbered files (see [Running locally](#running-locally)).
 - **Sample data:** [`db/seed.sql`](../db/seed.sql)
 
 ## Entity-relationship diagram
@@ -20,8 +20,8 @@ erDiagram
   categories ||--o{ listings : "classifies"
   categories ||--o{ items : "classifies"
   categories ||--o{ needs : "classifies"
-  categories ||--o{ categories : "parent of"
-  owner_locations ||--o{ items : "pickup point"
+  categories |o--o{ categories : "parent of"
+  owner_locations |o--o{ items : "pickup point"
   items ||--o{ item_photos : "has"
   items ||--o{ matches : "offered in"
   associations ||--o{ matches : "receives"
@@ -176,6 +176,7 @@ The database enforces these invariants:
 - **Item location is denormalized.** Copying the pickup point onto `items` keeps the geo query to a single indexed column. When a member moves a location, the app updates that member's open items.
 - **Member privacy.** A member's exact point is never returned by the API. Clients receive only the distance, or a coarsened point such as `ST_SnapToGrid(location::geometry, 0.01)`, which is about 1 km. The exact address goes only to the matched association, through `messages`.
 - **Verified associations only.** Every public query filters on `status = 'verified'`, so a pending, rejected or suspended association is invisible to members and its needs take no offers, without deleting anything.
+- **Money only in the shop.** Donations (`matches`) carry no price: associations never pay members. Only `listings` have a price, paid by the member who buys.
 - **Soft delete** applies to `users` and `associations`, so donation history keeps its references.
 
 ## Out of scope for v1
@@ -195,6 +196,8 @@ make migrate    # apply pending migrations
 make rollback   # undo the latest one
 ```
 
-New migrations go in `db/migrations/` as `NNN_name.sql`, with a `-- migrate:up` and a `-- migrate:down` section. dbmate records what it has applied in the `schema_migrations` table.
+New migrations go in `db/migrations/` as `NNN_name.sql` (the next one is `002_…`), with a `-- migrate:up` and a `-- migrate:down` section. dbmate records what it has applied in the `schema_migrations` table. Never edit a migration once others may have applied it: add a new one instead.
+
+The early history (sessions, the move from refuges to associations, the shop) was squashed into `001_init.sql` in December 2026. A database created before then has `001` and `002` recorded as applied, so dbmate sees nothing to do and the tables stay out of date. Rebuild it with `make db-reset`, which deletes its data.
 
 Connection string for local apps: `postgres://postgres:pw@localhost:5432/postgres?sslmode=disable`. Set `DB_PORT` to use a port other than 5432.

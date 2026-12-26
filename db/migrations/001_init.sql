@@ -1,7 +1,11 @@
--- Brocoli & Ciruela: initial schema
+-- Brocoli & Ciruela: schema
 -- Target: PostgreSQL 14+ with PostGIS 3+
 -- See docs/database.md for the design rationale.
 -- Applied by dbmate, which runs each section in its own transaction.
+--
+-- Members give away pet accessories. Associations (shelters and rescues) sign
+-- up separately, are public only once platform staff verify them, post what
+-- they need and run a shop at symbolic prices.
 
 -- migrate:up
 
@@ -15,16 +19,20 @@ CREATE EXTENSION IF NOT EXISTS citext;    -- case-insensitive email
 -- ---------------------------------------------------------------------------
 -- Enums
 -- ---------------------------------------------------------------------------
-CREATE TYPE user_role       AS ENUM ('owner', 'refuge_staff', 'admin');
-CREATE TYPE member_role     AS ENUM ('admin', 'staff');
-CREATE TYPE item_condition  AS ENUM ('new', 'like_new', 'good', 'fair');
-CREATE TYPE pet_species     AS ENUM ('dog', 'cat', 'bird', 'small_mammal', 'reptile', 'fish', 'other', 'any');
-CREATE TYPE item_size       AS ENUM ('xs', 's', 'm', 'l', 'xl', 'one_size');
-CREATE TYPE listing_status  AS ENUM ('available', 'reserved', 'donated', 'withdrawn');
-CREATE TYPE need_status     AS ENUM ('open', 'partially_fulfilled', 'fulfilled', 'closed');
-CREATE TYPE need_urgency    AS ENUM ('low', 'normal', 'high');
-CREATE TYPE match_status    AS ENUM ('proposed', 'accepted', 'declined', 'scheduled', 'completed', 'cancelled');
-CREATE TYPE handoff_method  AS ENUM ('dropoff', 'pickup');
+-- member: everyone who donates; association: an association's login;
+-- staff: platform staff, made by hand (make staff EMAIL=...).
+CREATE TYPE user_role           AS ENUM ('member', 'association', 'staff');
+CREATE TYPE member_role         AS ENUM ('admin', 'staff');
+CREATE TYPE association_status  AS ENUM ('pending', 'verified', 'rejected', 'suspended');
+CREATE TYPE item_condition      AS ENUM ('new', 'like_new', 'good', 'fair');
+CREATE TYPE pet_species         AS ENUM ('dog', 'cat', 'bird', 'small_mammal', 'reptile', 'fish', 'other', 'any');
+CREATE TYPE item_size           AS ENUM ('xs', 's', 'm', 'l', 'xl', 'one_size');
+CREATE TYPE listing_status      AS ENUM ('available', 'reserved', 'donated', 'withdrawn');
+CREATE TYPE shop_listing_status AS ENUM ('active', 'withdrawn');
+CREATE TYPE need_status         AS ENUM ('open', 'partially_fulfilled', 'fulfilled', 'closed');
+CREATE TYPE need_urgency        AS ENUM ('low', 'normal', 'high');
+CREATE TYPE match_status        AS ENUM ('proposed', 'accepted', 'declined', 'scheduled', 'completed', 'cancelled');
+CREATE TYPE handoff_method      AS ENUM ('dropoff', 'pickup');
 
 -- ---------------------------------------------------------------------------
 -- People and organisations
@@ -35,16 +43,29 @@ CREATE TABLE users (
   password_hash     text,
   display_name      text NOT NULL,
   phone             text,
-  role              user_role NOT NULL DEFAULT 'owner',
+  role              user_role NOT NULL DEFAULT 'member',
   email_verified_at timestamptz,
   deleted_at        timestamptz,
   created_at        timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE refuges (
+-- Login sessions. The client holds a random token; only its SHA-256 hash is
+-- stored, so a database leak does not leak usable tokens.
+CREATE TABLE sessions (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash bytea NOT NULL UNIQUE,
+  user_agent text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE associations (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name          text NOT NULL,
+  legal_name    text,
+  tax_id        text,  -- e.g. the RFC in Mexico
   description   text,
   website       text,
   contact_email citext,
@@ -55,20 +76,26 @@ CREATE TABLE refuges (
   postal_code   text,
   country       char(2) NOT NULL,
   location      geography(Point, 4326) NOT NULL,
-  verified_at   timestamptz,
+  -- Public only once staff verify it.
+  status        association_status NOT NULL DEFAULT 'pending',
+  review_note   text,  -- why staff rejected or suspended it, shown to the association
+  reviewed_by   uuid REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at   timestamptz,
   deleted_at    timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now(),
   updated_at    timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE refuge_members (
-  refuge_id   uuid NOT NULL REFERENCES refuges(id) ON DELETE CASCADE,
-  user_id     uuid NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
-  member_role member_role NOT NULL DEFAULT 'staff',
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (refuge_id, user_id)
+-- Links an association account to the association it manages.
+CREATE TABLE association_members (
+  association_id uuid NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
+  user_id        uuid NOT NULL REFERENCES users(id)        ON DELETE CASCADE,
+  member_role    member_role NOT NULL DEFAULT 'staff',
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (association_id, user_id)
 );
 
+-- Places a member hands items off from.
 CREATE TABLE owner_locations (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -80,10 +107,6 @@ CREATE TABLE owner_locations (
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
-
--- At most one default location per owner.
-CREATE UNIQUE INDEX owner_locations_one_default
-  ON owner_locations (user_id) WHERE is_default;
 
 -- ---------------------------------------------------------------------------
 -- Catalogue
@@ -98,7 +121,7 @@ CREATE TABLE categories (
 );
 
 -- ---------------------------------------------------------------------------
--- Supply: items owners give away
+-- Supply: items members give away
 -- ---------------------------------------------------------------------------
 CREATE TABLE items (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -131,11 +154,11 @@ CREATE TABLE item_photos (
 );
 
 -- ---------------------------------------------------------------------------
--- Demand: what refuges need
+-- Demand: what associations need
 -- ---------------------------------------------------------------------------
 CREATE TABLE needs (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  refuge_id          uuid NOT NULL REFERENCES refuges(id) ON DELETE CASCADE,
+  association_id     uuid NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
   created_by         uuid REFERENCES users(id) ON DELETE SET NULL,
   category_id        uuid NOT NULL REFERENCES categories(id),
   title              text NOT NULL,
@@ -153,12 +176,12 @@ CREATE TABLE needs (
 );
 
 -- ---------------------------------------------------------------------------
--- Matching: an agreed donation of an item to a refuge
+-- Matching: an agreed donation of an item to an association
 -- ---------------------------------------------------------------------------
 CREATE TABLE matches (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   item_id        uuid NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  refuge_id      uuid NOT NULL REFERENCES refuges(id) ON DELETE CASCADE,
+  association_id uuid NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
   need_id        uuid REFERENCES needs(id) ON DELETE SET NULL,  -- NULL = unrequested item
   initiated_by   uuid REFERENCES users(id) ON DELETE SET NULL,
   quantity       integer NOT NULL DEFAULT 1 CHECK (quantity > 0),
@@ -171,10 +194,6 @@ CREATE TABLE matches (
   updated_at     timestamptz NOT NULL DEFAULT now(),
   CHECK ((status = 'completed') = (completed_at IS NOT NULL))
 );
-
--- An item can only be in one live negotiation at a time.
-CREATE UNIQUE INDEX matches_one_active_per_item
-  ON matches (item_id) WHERE status IN ('proposed', 'accepted', 'scheduled');
 
 CREATE TABLE messages (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -197,23 +216,59 @@ CREATE TABLE match_events (
 );
 
 -- ---------------------------------------------------------------------------
+-- Shop: items an association offers to members at a very low price, which
+-- works like a donation to it. Paying in the app is not built yet
+-- (docs/payments.md).
+-- ---------------------------------------------------------------------------
+CREATE TABLE listings (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  association_id uuid NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
+  created_by     uuid REFERENCES users(id) ON DELETE SET NULL,
+  category_id    uuid NOT NULL REFERENCES categories(id),
+  title          text NOT NULL,
+  description    text,
+  species        pet_species NOT NULL DEFAULT 'any',
+  size           item_size,
+  condition      item_condition NOT NULL,
+  -- In stock. At 0 the listing is sold out and hidden from members.
+  quantity       integer NOT NULL CHECK (quantity >= 0),
+  -- A symbolic price in the currency's smallest unit (centavos). 0 is free.
+  price_cents    integer NOT NULL CHECK (price_cents >= 0 AND price_cents <= 100000),
+  currency       char(3) NOT NULL DEFAULT 'MXN',
+  status         shop_listing_status NOT NULL DEFAULT 'active',
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
 -- Indexes
 -- ---------------------------------------------------------------------------
-CREATE INDEX refuges_location_gist         ON refuges         USING gist (location);
+CREATE INDEX associations_location_gist    ON associations    USING gist (location);
 CREATE INDEX items_location_gist           ON items           USING gist (location);
 CREATE INDEX owner_locations_location_gist ON owner_locations USING gist (location);
 
-CREATE INDEX items_available_by_category ON items (category_id) WHERE status = 'available';
-CREATE INDEX items_owner_id              ON items (owner_id);
-CREATE INDEX needs_open_by_category      ON needs (category_id) WHERE status IN ('open', 'partially_fulfilled');
-CREATE INDEX needs_refuge_id             ON needs (refuge_id);
+-- At most one default location per member.
+CREATE UNIQUE INDEX owner_locations_one_default ON owner_locations (user_id) WHERE is_default;
+-- An association account manages one association.
+CREATE UNIQUE INDEX association_members_one_per_user ON association_members (user_id);
+-- An item can only be in one live negotiation at a time.
+CREATE UNIQUE INDEX matches_one_active_per_item
+  ON matches (item_id) WHERE status IN ('proposed', 'accepted', 'scheduled');
 
-CREATE INDEX matches_refuge_id     ON matches (refuge_id);
-CREATE INDEX matches_need_id       ON matches (need_id);
-CREATE INDEX messages_match_id     ON messages (match_id, created_at);
-CREATE INDEX match_events_match_id ON match_events (match_id, created_at);
-CREATE INDEX refuge_members_user   ON refuge_members (user_id);
-CREATE INDEX categories_parent_id  ON categories (parent_id);
+CREATE INDEX sessions_user_id             ON sessions (user_id);
+CREATE INDEX associations_pending         ON associations (created_at) WHERE status = 'pending';
+CREATE INDEX association_members_user     ON association_members (user_id);
+CREATE INDEX categories_parent_id         ON categories (parent_id);
+CREATE INDEX items_available_by_category  ON items (category_id) WHERE status = 'available';
+CREATE INDEX items_owner_id               ON items (owner_id);
+CREATE INDEX needs_open_by_category       ON needs (category_id) WHERE status IN ('open', 'partially_fulfilled');
+CREATE INDEX needs_association_id         ON needs (association_id);
+CREATE INDEX matches_association_id       ON matches (association_id);
+CREATE INDEX matches_need_id              ON matches (need_id);
+CREATE INDEX messages_match_id            ON messages (match_id, created_at);
+CREATE INDEX match_events_match_id        ON match_events (match_id, created_at);
+CREATE INDEX listings_association_id      ON listings (association_id, created_at);
+CREATE INDEX listings_in_stock_by_category ON listings (category_id) WHERE status = 'active' AND quantity > 0;
 
 -- ---------------------------------------------------------------------------
 -- updated_at triggers
@@ -226,17 +281,18 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER users_set_updated_at           BEFORE UPDATE ON users           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-CREATE TRIGGER refuges_set_updated_at         BEFORE UPDATE ON refuges         FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER associations_set_updated_at    BEFORE UPDATE ON associations    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER owner_locations_set_updated_at BEFORE UPDATE ON owner_locations FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER categories_set_updated_at      BEFORE UPDATE ON categories      FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER items_set_updated_at           BEFORE UPDATE ON items           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER needs_set_updated_at           BEFORE UPDATE ON needs           FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER matches_set_updated_at         BEFORE UPDATE ON matches         FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE TRIGGER listings_set_updated_at        BEFORE UPDATE ON listings        FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
 -- migrate:down
-DROP TABLE IF EXISTS match_events, messages, matches, needs, item_photos, items,
-  categories, owner_locations, refuge_members, refuges, users;
+DROP TABLE IF EXISTS listings, match_events, messages, matches, needs, item_photos, items,
+  categories, owner_locations, association_members, associations, sessions, users;
 DROP FUNCTION IF EXISTS set_updated_at();
-DROP TYPE IF EXISTS handoff_method, match_status, need_urgency, need_status, listing_status,
-  item_size, pet_species, item_condition, member_role, user_role;
+DROP TYPE IF EXISTS handoff_method, match_status, need_urgency, need_status, shop_listing_status,
+  listing_status, item_size, pet_species, item_condition, association_status, member_role, user_role;
 -- Extensions are left installed: other schemas may depend on them.
