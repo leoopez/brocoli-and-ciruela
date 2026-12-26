@@ -4,6 +4,7 @@ import { associationsApi, type AssociationInput } from '../api/endpoints'
 import type { Association } from '../api/types'
 import { AssociationForm } from '../components/AssociationForm'
 import { FormError } from '../components/FormError'
+import { GoldMembersManager } from '../components/GoldMembership'
 import { ShopManager } from '../components/ShopManager'
 import { associationStatusLabels } from '../lib/labels'
 
@@ -22,7 +23,12 @@ export function AssociationPage() {
   return (
     <>
       <Status association={mine.data} />
-      {mine.data.status === 'verified' && <ShopManager />}
+      {mine.data.status === 'verified' && (
+        <>
+          <GoldMembersManager />
+          <ShopManager />
+        </>
+      )}
     </>
   )
 }

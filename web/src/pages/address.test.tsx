@@ -78,7 +78,7 @@ describe('a default address without location access', () => {
   })
 
   it('is shown on the account page, and can be changed', async () => {
-    mockApi({ ...me, 'GET /v1/locations': list([home]) })
+    mockApi({ ...me, 'GET /v1/locations': list([home]), 'GET /v1/gold-memberships': list([]) })
     renderApp('/account')
 
     expect(await screen.findByText('Default address')).toBeInTheDocument()

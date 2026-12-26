@@ -6,7 +6,11 @@ import type {
   AuthResponse,
   Category,
   Condition,
+  Friend,
   GeocodedPlace,
+  GoldMember,
+  GoldMembership,
+  GoldStatus,
   Item,
   List,
   Listing,
@@ -176,6 +180,36 @@ export const donationsApi = {
   matches: (signal?: AbortSignal) => api<List<Match>>('/v1/matches?limit=100', { signal }).then((r) => r.data),
   proposeMatch: (body: { item_id: string; need_id: string }) =>
     api<Match>('/v1/matches', { method: 'POST', body }),
+}
+
+/** A member's friends: other members, known by name. */
+export const friendsApi = {
+  list: (signal?: AbortSignal) => api<List<Friend>>('/v1/friends', { signal }).then((r) => r.data),
+  /** Asks the member with this email; if they already asked you, you become friends. */
+  add: (email: string) => api<Friend>('/v1/friends', { method: 'POST', body: { email } }),
+  accept: (userId: string) => api<Friend>(`/v1/friends/${encodeURIComponent(userId)}/accept`, { method: 'POST' }),
+  /** Unfriends, declines their request, or withdraws yours. */
+  remove: (userId: string) => api<void>(`/v1/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+}
+
+const goldPath = (associationId: string) => `/v1/associations/${encodeURIComponent(associationId)}/gold-membership`
+
+/** Gold members follow and back an association, which approves them. */
+export const goldApi = {
+  /** The member's own memberships and applications. */
+  mine: (signal?: AbortSignal) => api<List<GoldMembership>>('/v1/gold-memberships', { signal }).then((r) => r.data),
+  apply: (associationId: string, message: string) =>
+    api<GoldMembership>(goldPath(associationId), { method: 'POST', body: message ? { message } : {} }),
+  /** Withdraws an application, or stops being a gold member. */
+  leave: (associationId: string) => api<void>(goldPath(associationId), { method: 'DELETE' }),
+  /** The association's applicants and gold members, pending first. */
+  members: (signal?: AbortSignal) =>
+    api<List<GoldMember>>('/v1/associations/mine/gold-members?limit=100', { signal }).then((r) => r.data),
+  decide: (id: string, status: Exclude<GoldStatus, 'pending'>) =>
+    api<GoldMember>(`/v1/associations/mine/gold-members/${encodeURIComponent(id)}/decision`, {
+      method: 'POST',
+      body: { status },
+    }),
 }
 
 /** The donation assistant. It acts as the logged-in owner and asks before changing anything. */

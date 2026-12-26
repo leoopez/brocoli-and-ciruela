@@ -5,6 +5,7 @@ import { donationsApi } from '../api/endpoints'
 import { useAuth } from '../auth/context'
 import { DefaultAddressForm } from '../components/DefaultAddressForm'
 import { FormError } from '../components/FormError'
+import { MyGoldMemberships } from '../components/GoldMembership'
 import { roleLabels } from '../lib/labels'
 
 export function AccountPage() {
@@ -31,7 +32,15 @@ export function AccountPage() {
         <dt>Member since</dt>
         <dd>{new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'long' })}</dd>
       </dl>
-      {user.role === 'member' && <DefaultAddress />}
+      {user.role === 'member' && (
+        <>
+          <DefaultAddress />
+          <MyGoldMemberships />
+          <p>
+            <Link to="/friends">Your friends</Link>
+          </p>
+        </>
+      )}
       {user.role === 'association' && (
         <p>
           <Link to="/association">Your association and its review status</Link>

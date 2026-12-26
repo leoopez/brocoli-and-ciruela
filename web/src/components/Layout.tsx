@@ -21,6 +21,7 @@ export function Layout() {
                 <>
                   <NavLink to="/assistant">Assistant</NavLink>
                   <NavLink to="/items">My items</NavLink>
+                  <NavLink to="/friends">Friends</NavLink>
                 </>
               )}
               {user.role === 'association' && <NavLink to="/association">My association</NavLink>}

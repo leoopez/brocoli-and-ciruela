@@ -1,4 +1,14 @@
-import type { AssociationStatus, Condition, ItemStatus, MatchStatus, Role, Size, Species, Urgency } from '../api/types'
+import type {
+  AssociationStatus,
+  Condition,
+  GoldStatus,
+  ItemStatus,
+  MatchStatus,
+  Role,
+  Size,
+  Species,
+  Urgency,
+} from '../api/types'
 
 // Words for the API's enum values. Order is the order shown in forms.
 
@@ -62,6 +72,13 @@ export const associationStatusLabels: Record<AssociationStatus, string> = {
   verified: 'Verified',
   rejected: 'Changes requested',
   suspended: 'Suspended',
+}
+
+/** A gold membership, from the member's side. */
+export const goldStatusLabels: Record<GoldStatus, string> = {
+  pending: 'Application waiting',
+  active: 'Gold member',
+  declined: 'Application declined',
 }
 
 /** Offers that still tie up the item. The API allows one at a time. */
