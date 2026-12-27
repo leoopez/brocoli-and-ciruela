@@ -1,21 +1,22 @@
 """The API client, the tools and the scoring."""
 
-import json
-
 import httpx
 import pytest
 
 from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.evals import FIELDS, differences, load_examples
 from donation_agent.schemas import ExtractedItem
-from donation_agent.tools import TOOLS, run_tool
+from donation_agent.tools import tools_for
 
 from .conftest import NEEDS, sent_json
 
 
+def tool(api, name):
+    return {function.__name__: function for function in tools_for(api)}[name]
+
+
 def test_search_needs_uses_the_saved_location(api, api_calls):
-    text, failed = run_tool(api, "search_needs", {"category": "beds", "size": "m"})
-    assert (json.loads(text), failed) == (NEEDS, False)
+    assert tool(api, "search_needs")(category="beds", size="m") == {"needs": NEEDS}
     query = dict(api_calls[-1].url.params)
     assert query == {
         "lat": "40.441", "lng": "-3.6883", "limit": "10", "category": "beds", "size": "m",
@@ -23,13 +24,17 @@ def test_search_needs_uses_the_saved_location(api, api_calls):
     assert api_calls[-1].headers["Authorization"] == "Bearer bcs_test"
 
 
-def test_tool_failures_are_returned(api):
-    assert run_tool(api, "nope", {}) == ("unknown tool: nope", True)
-    assert run_tool(api, "search_needs", {"lat": 1}) == ("unknown arguments: lat", True)
+def test_tool_failures_are_returned():
+    def refuse(request):
+        raise httpx.ConnectError("refused")
+
+    api = ApiClient("http://api.test", transport=httpx.MockTransport(refuse))
+    for function in tools_for(api):
+        assert "unreachable" in function()["error"]
 
 
-def test_every_tool_is_implemented(api):
-    assert all(not run_tool(api, tool["function"]["name"], {})[1] for tool in TOOLS)
+def test_every_tool_works(api):
+    assert all("error" not in function() for function in tools_for(api))
 
 
 def test_api_errors_keep_their_code(api, api_calls):

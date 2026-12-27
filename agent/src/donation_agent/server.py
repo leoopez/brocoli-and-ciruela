@@ -1,4 +1,6 @@
-"""HTTP service behind the web app's chat box: the graph, one conversation per thread.
+"""HTTP service behind the web app's chat box: the workflow, one conversation per thread.
+
+A thread is an ADK session of the user who started it.
 
 Start it with `make agent-serve`. The web app sends the owner's session token, and the
 agent acts as that owner through the Go API, as the command line does. It needs nothing
@@ -8,20 +10,18 @@ Errors use the Go API's format, {"error": {"code": ..., "message": ...}}, so the
 app handles both the same way.
 """
 
+import asyncio
 import logging
 import threading
-import uuid
-from typing import Any
+from collections.abc import Awaitable, Callable
 
 import httpx
 from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from google.adk.models.base_llm import BaseLlm
+from google.adk.workflow import Workflow
 from google.genai.errors import APIError as GoogleAPIError
-from langchain_core.language_models import BaseChatModel
-from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 from pydantic import BaseModel, Field, StrictBool, StrictStr
 from starlette.exceptions import HTTPException
 
@@ -31,8 +31,8 @@ from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.config import Settings, load_settings
 from donation_agent.describe import describe
 from donation_agent.extract import extract
-from donation_agent.graph import build_graph
-from donation_agent.models import chat_model
+from donation_agent.graph import Conversations, Turn, build_graph
+from donation_agent.models import gemini, has_key
 
 log = logging.getLogger("donation_agent.server")
 
@@ -57,7 +57,7 @@ class ReplyBody(BaseModel):
 
 def create_app(
     settings: Settings | None = None,
-    model: BaseChatModel | None = None,
+    model: BaseLlm | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
     """`model` and `transport` let tests run without Gemini or the Go API."""
@@ -66,14 +66,10 @@ def create_app(
         settings.log_level, settings.log_payloads, settings.log_payload_max_bytes
     )
     if model is None:
-        try:
-            model = chat_model(settings.model)
-        except ValueError as err:
-            if "API key required" not in str(err):
-                raise
-            raise SystemExit("No Gemini API key: set GOOGLE_API_KEY in agent/.env.") from None
-    checkpointer = InMemorySaver()  # conversations end when the service restarts
-    owners: dict[str, str] = {}  # thread id -> user id
+        if not has_key():
+            raise SystemExit("No Gemini API key: set GOOGLE_API_KEY in agent/.env.")
+        model = gemini(settings.model)
+    conversations = Conversations()  # in memory: they end when the service restarts
     busy: set[str] = set()
     lock = threading.Lock()
 
@@ -112,30 +108,31 @@ def create_app(
             raise ServiceError(403, "forbidden", message)
         return api, user["id"]
 
-    def run(api: ApiClient, thread_id: str, graph_input: Any) -> dict:
-        graph = build_graph(
+    def workflow(api: ApiClient) -> Workflow:
+        return build_graph(
             lambda message: extract(model, message),
             lambda message, item: describe(model, message, item),
             api,
-            checkpointer,
         )
-        config = {"configurable": {"thread_id": thread_id}}
-        telemetry.annotate(thread_id=thread_id)
-        with lock:
-            if thread_id in busy:
-                raise ServiceError(
-                    409, "busy", "the assistant is still working on your last message"
-                )
-            busy.add(thread_id)
+
+    def run(thread_id: str | None, work: Callable[[], Awaitable[Turn]]) -> dict:
+        """One turn of a conversation. A thread only runs one turn at a time."""
+        if thread_id:
+            telemetry.annotate(thread_id=thread_id)
+            with lock:
+                if thread_id in busy:
+                    raise ServiceError(
+                        409, "busy", "the assistant is still working on your last message"
+                    )
+                busy.add(thread_id)
         try:
-            if isinstance(graph_input, Command) and not waiting_for(graph, config, graph_input):
-                raise ServiceError(409, "not_waiting", "this conversation is not waiting for that")
-            return turn(thread_id, graph.invoke(graph_input, config))
+            # A new event loop for each request, in the worker thread FastAPI runs it in.
+            return turn(asyncio.run(work()))  # type: ignore[arg-type]
         except ModelAnswerError as err:
             raise ServiceError(
                 502, "model_answer", f"The assistant couldn't answer: {err}."
             ) from err
-        except (ChatGoogleGenerativeAIError, GoogleAPIError) as err:
+        except GoogleAPIError as err:
             log.warning("model call failed: %s", err)
             raise ServiceError(
                 502, "model_unavailable", "The assistant's model is not available."
@@ -143,8 +140,9 @@ def create_app(
         except ApiError as err:
             raise api_failure(err) from err
         finally:
-            with lock:
-                busy.discard(thread_id)
+            if thread_id:
+                with lock:
+                    busy.discard(thread_id)
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -153,43 +151,48 @@ def create_app(
     @app.post("/agent/threads")
     def start(body: StartBody, authorization: str | None = Header(default=None)) -> dict:
         api, user_id = owner_api(authorization)
-        thread_id = str(uuid.uuid4())
-        with lock:
-            owners[thread_id] = user_id
-        return run(api, thread_id, {"message": body.message})
+        return run(None, lambda: conversations.start(workflow(api), user_id, body.message))
 
     @app.post("/agent/threads/{thread_id}/reply")
     def reply(
         thread_id: str, body: ReplyBody, authorization: str | None = Header(default=None)
     ) -> dict:
         api, user_id = owner_api(authorization)
-        with lock:
-            if owners.get(thread_id) != user_id:
-                # Someone else's conversation looks the same as one that doesn't exist.
-                raise ServiceError(404, "thread_not_found", "no such conversation")
+        # Sessions are per user: someone else's conversation isn't found at all.
+        found, _ = asyncio.run(conversations.pause(user_id, thread_id))
+        if not found:
+            raise ServiceError(404, "thread_not_found", "no such conversation")
         if isinstance(body.reply, str) and not 0 < len(body.reply.strip()) <= MAX_MESSAGE:
             raise ServiceError(
                 400, "invalid_body", f"a reply must be 1 to {MAX_MESSAGE} characters"
             )
-        return run(api, thread_id, Command(resume=body.reply))
+
+        async def answer() -> Turn:
+            # Checked once the thread is ours, so two replies can't answer the same pause.
+            _, pause = await conversations.pause(user_id, thread_id)
+            if not waiting_for(pause, body.reply):
+                raise ServiceError(409, "not_waiting", "this conversation is not waiting for that")
+            kind = pause["kind"]  # type: ignore[index]
+            return await conversations.reply(workflow(api), user_id, thread_id, kind, body.reply)
+
+        return run(thread_id, answer)
 
     return app
 
 
-def waiting_for(graph: Any, config: dict, command: Command) -> bool:
+def waiting_for(pause: dict | None, reply: bool | str) -> bool:
     """Whether the thread is paused for this kind of reply: text for a question, a
     yes or no for the approval. Anything else would resume it with the wrong value."""
-    interrupts = graph.get_state(config).interrupts
-    if not interrupts:
+    if pause is None:
         return False
-    expected = str if interrupts[0].value["kind"] == "question" else bool
-    return isinstance(command.resume, expected)
+    expected = str if pause["kind"] == "question" else bool
+    return isinstance(reply, expected)
 
 
-def turn(thread_id: str, state: dict) -> dict:
+def turn(result: Turn) -> dict:
     """What the web app shows next."""
-    if "__interrupt__" in state:
-        pause = state["__interrupt__"][0].value
+    thread_id, state, pause = result.session_id, result.state, result.pause
+    if pause:
         if pause["kind"] == "question":
             return {"thread_id": thread_id, "status": "question", "question": pause["text"]}
         proposals = [public_proposal(p) for p in pause["proposals"]]

@@ -1,25 +1,26 @@
 """Command line for the donation agent: `uv run donation-agent --help`."""
 
 import argparse
+import asyncio
+import logging
 import sys
-import uuid
 from functools import partial
 
+from google.adk.agents import LlmAgent
+from google.adk.models.base_llm import BaseLlm
 from google.genai.errors import APIError as GoogleAPIError
-from langchain_core.language_models import BaseChatModel
-from langchain_google_genai.chat_models import ChatGoogleGenerativeAIError
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.types import Command
 
 from donation_agent import evals
-from donation_agent.answers import ModelAnswerError
+from donation_agent.answers import ModelAnswerError, last_reply, run_agent
 from donation_agent.api_client import ApiClient, ApiError
 from donation_agent.config import Settings, load_settings
 from donation_agent.describe import describe
 from donation_agent.extract import extract
-from donation_agent.graph import build_graph
+from donation_agent.graph import Conversations, build_graph
 from donation_agent.loop import StepLimitError, run_loop
-from donation_agent.models import chat_model
+from donation_agent.models import gemini, has_key
+
+NO_KEY = "no Gemini API key set up yet. See 'Model access' in agent/README.md."
 
 
 def setup(settings: Settings) -> None:
@@ -47,35 +48,34 @@ def login(settings: Settings) -> ApiClient:
     return api
 
 
-def check(settings: Settings, model: BaseChatModel) -> None:
+def check(settings: Settings, model: BaseLlm) -> None:
     """Check each thing the agent depends on. Makes one tiny model call."""
     ApiClient(settings.api_url).ready()
     print(f"ok  Go API at {settings.api_url}")
     login(settings)
     print(f"ok  development account {settings.dev_email}")
-    usage = model.invoke("Reply with the word ready.").usage_metadata or {}
-    tokens = f"{usage.get('input_tokens', '?')} tokens in, {usage.get('output_tokens', '?')} out"
-    print(f"ok  {settings.model} ({tokens})")
+    agent = LlmAgent(name="check", model=model)
+    usage = last_reply(asyncio.run(run_agent(agent, "Reply with the word ready."))).usage_metadata
+    tokens_in = usage.prompt_token_count if usage else "?"
+    tokens_out = usage.candidates_token_count if usage else "?"
+    print(f"ok  {settings.model} ({tokens_in} tokens in, {tokens_out} out)")
 
 
-def donate(model: BaseChatModel, settings: Settings, message: str) -> None:
-    """Run the graph, with the terminal standing in for the app."""
-    graph = build_graph(
-        partial(extract, model),
-        partial(describe, model),
-        login(settings),
-        InMemorySaver(),
-    )
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
-    result = graph.invoke({"message": message}, config)
-    while "__interrupt__" in result:
+def donate(model: BaseLlm, settings: Settings, message: str) -> None:
+    """Run the workflow, with the terminal standing in for the app."""
+    workflow = build_graph(partial(extract, model), partial(describe, model), login(settings))
+    conversations = Conversations()
+    turn = asyncio.run(conversations.start(workflow, "cli", message))
+    while turn.pause:
         try:
-            answer = reply(result["__interrupt__"][0].value)
+            answer = reply(turn.pause)
         except (EOFError, KeyboardInterrupt):
             # Nothing is listed before the approval, which is the last pause.
             sys.exit("\ncancelled, nothing was listed")
-        result = graph.invoke(Command(resume=answer), config)
-    print(summary(result))
+        turn = asyncio.run(
+            conversations.reply(workflow, "cli", turn.session_id, turn.pause["kind"], answer)
+        )
+    print(summary(turn.state))
 
 
 def reply(pause: dict) -> str | bool:
@@ -121,14 +121,19 @@ def run(args: argparse.Namespace) -> int:
         setup(settings)
         return 0
 
-    model = chat_model(settings.model)
-    extract_message = partial(extract, model)
+    if not has_key():
+        sys.exit(NO_KEY)
+    model = gemini(settings.model)
+
+    def extract_message(message: str):
+        return asyncio.run(extract(model, message))
+
     if args.command == "check":
         check(settings, model)
     elif args.command == "extract":
         print(extract_message(args.message).model_dump_json(indent=2))
     elif args.command == "loop":
-        print(run_loop(model, login(settings), args.message))
+        print(asyncio.run(run_loop(model, login(settings), args.message)))
     elif args.command == "graph":
         donate(model, settings, args.message)
     elif args.command == "eval":
@@ -149,6 +154,8 @@ def main() -> None:
     ]:
         commands.add_parser(name, help=text).add_argument("message")
 
+    # ADK logs a failed node with its whole traceback. The errors below say what failed.
+    logging.getLogger("google_adk").setLevel(logging.CRITICAL)
     try:
         sys.exit(run(parser.parse_args()))
     except ApiError as err:
@@ -161,11 +168,11 @@ def main() -> None:
     except (StepLimitError, ModelAnswerError) as err:
         sys.exit(f"stopped: {err}")
     except ValueError as err:
-        # What the Gemini model raises when it is created without a key.
-        if "API key required" not in str(err):
+        # What the Gemini client raises at its first call without a key.
+        if "No API key" not in str(err):
             raise
-        sys.exit("no Gemini API key set up yet. See 'Model access' in agent/README.md.")
-    except (ChatGoogleGenerativeAIError, GoogleAPIError) as err:
+        sys.exit(NO_KEY)
+    except GoogleAPIError as err:
         hint = ""
         if "API key" in str(err) or "PERMISSION_DENIED" in str(err):
             hint = "\nSee 'Model access' in agent/README.md."

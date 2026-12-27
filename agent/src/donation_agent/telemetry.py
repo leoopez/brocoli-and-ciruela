@@ -2,7 +2,7 @@
 
 Traces use the W3C Trace Context header, `traceparent`, as the Go API does. Each HTTP
 request to the agent starts a span that continues the caller's trace, and the work
-inside it gets spans of its own: graph nodes, model calls and Go API calls. The Go API
+inside it gets spans of its own: workflow nodes, model calls and Go API calls. The Go API
 call sends its span on, so the Go API's log lines carry the same trace id.
 
 Every log line is one JSON object with the trace, the span, and whatever the request
@@ -133,10 +133,14 @@ def model_name(model: Any) -> str:
 
 
 def model_reply(reply: Any) -> dict[str, Any]:
-    """What to log about a chat model's reply, besides its content."""
+    """What to log about a model's reply (an ADK LlmResponse), besides its content."""
+    if reply is None:
+        return {}
+    reason = reply.error_code or reply.finish_reason
+    usage = reply.usage_metadata
     return {
-        "finish_reason": (getattr(reply, "response_metadata", None) or {}).get("finish_reason"),
-        "usage": getattr(reply, "usage_metadata", None),
+        "finish_reason": getattr(reason, "name", reason),
+        "usage": usage.model_dump(mode="json", exclude_none=True) if usage else None,
     }
 
 
@@ -147,7 +151,8 @@ def span(
     """A span under the current one, logged when it ends with its duration and status.
 
     Yields a dict: what the block puts in it is logged with the span. An exception in
-    `expected` ends the span as "interrupted", not as an error.
+    `expected` ends the span as "interrupted", not as an error, and so does a block that
+    sets attrs["interrupted"] to True.
     """
     parent = _span.get()
     current = parent.child() if parent else new_trace()
@@ -164,6 +169,8 @@ def span(
         attrs["error"] = f"{type(err).__name__}: {err}"
         raise
     finally:
+        if attrs.pop("interrupted", False) and status == "ok":
+            status = "interrupted"
         attrs |= {"span": name, "status": status, "duration_ms": _ms_since(start)}
         log.log(level, "span", extra={"fields": attrs})
         _span.reset(token)

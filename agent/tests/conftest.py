@@ -1,8 +1,13 @@
 import json
+from collections.abc import AsyncGenerator
 
 import httpx
 import pytest
-from langchain_core.messages import AIMessage, BaseMessage
+from google.adk.models.base_llm import BaseLlm
+from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
+from google.genai import types
+from pydantic import BaseModel
 
 from donation_agent.api_client import ApiClient
 
@@ -32,44 +37,43 @@ def api(api_calls: list[httpx.Request]) -> ApiClient:
     return ApiClient("http://api.test", token="bcs_test", transport=httpx.MockTransport(handle))
 
 
-def answer(text: str = "", *calls: dict, finish: str = "STOP") -> AIMessage:
+def answer(text: str = "", *calls: types.FunctionCall, finish: str = "STOP") -> LlmResponse:
     """A reply from the model, ending for the reason Gemini gives."""
-    return AIMessage(
-        content=text, tool_calls=list(calls), response_metadata={"finish_reason": finish}
+    parts = ([types.Part(text=text)] if text else []) + [types.Part(function_call=c) for c in calls]
+    return LlmResponse(
+        content=types.Content(role="model", parts=parts), finish_reason=types.FinishReason(finish)
     )
 
 
-def tool_call(id: str, name: str, **args: object) -> dict:
-    return {"id": id, "name": name, "args": args}
+def tool_call(id: str, name: str, **args: object) -> types.FunctionCall:
+    return types.FunctionCall(id=id, name=name, args=args)
 
 
-def structured(parsed: object, finish: str = "STOP", error: Exception | None = None) -> dict:
-    """What with_structured_output(..., include_raw=True) returns."""
-    return {"raw": answer(finish=finish), "parsed": parsed, "parsing_error": error}
+def structured(parsed: BaseModel | None, finish: str = "STOP", text: str = "") -> LlmResponse:
+    """A reply to an agent with an output schema: the answer as JSON."""
+    return answer(parsed.model_dump_json() if parsed else text, finish=finish)
 
 
-class FakeModel:
-    """Stands in for a LangChain chat model: replays answers and records requests."""
+class FakeModel(BaseLlm):
+    """Stands in for Gemini: replays answers and records each request ADK sends."""
 
-    def __init__(self, *answers: object):
-        self.answers = list(answers)
-        self.requests: list[dict] = []
-        self.tools: list | None = None
-        self.schema: type | None = None
+    model: str = "fake-model"
+    answers: list[LlmResponse] = []
+    requests: list[LlmRequest] = []
 
-    def bind_tools(self, tools: list) -> "FakeModel":
-        self.tools = tools
-        return self
+    def __init__(self, *answers: LlmResponse):
+        super().__init__(answers=list(answers), requests=[])
 
-    def with_structured_output(self, schema: type, include_raw: bool = False) -> "FakeModel":
-        assert include_raw, "the code reads the raw reply to see why it ended"
-        self.schema = schema
-        return self
+    async def generate_content_async(
+        self, llm_request: LlmRequest, stream: bool = False
+    ) -> AsyncGenerator[LlmResponse, None]:
+        self.requests.append(llm_request.model_copy(deep=True))
+        yield self.answers.pop(0)
 
-    def invoke(self, messages: list[BaseMessage]) -> object:
-        # Copy the conversation: the loop keeps appending to the same list.
-        self.requests.append({"messages": list(messages), "tools": self.tools})
-        return self.answers.pop(0)
+
+def texts(request: LlmRequest) -> list[str]:
+    """The text of every part the request sends, in order."""
+    return [part.text for content in request.contents for part in content.parts if part.text]
 
 
 def sent_json(request: httpx.Request) -> dict:
