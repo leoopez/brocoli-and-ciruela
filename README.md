@@ -34,7 +34,7 @@ Early stage. In place so far:
 - the Go API, with member and association sign-up, staff verification of associations, nearby associations, and associations' shops ([docs/api.md](docs/api.md))
 - logging and tracing across the web app, the assistant and the API ([docs/logging.md](docs/logging.md))
 - a React web app with sign-up for members and for associations, a nearby-associations search, pages for members to list items and offer them, an association's review status and shop, nearby shop items, and a staff review page ([web/README.md](web/README.md))
-- a donation assistant built with LangGraph, command line only for now ([agent/README.md](agent/README.md))
+- a donation assistant built with Google's Agent Development Kit (ADK), command line only for now ([agent/README.md](agent/README.md))
 
 Next:
 

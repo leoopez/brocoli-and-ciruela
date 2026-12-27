@@ -1,11 +1,17 @@
-"""A tool-calling agent loop written by hand, for questions about what associations need."""
+"""A tool-calling agent, for questions about what associations need.
 
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
+ADK runs the loop: it calls the model, runs the tools the model asks for, sends back
+their results and repeats until the model answers.
+"""
 
-from donation_agent.answers import check_complete
+from google.adk.agents import LlmAgent, RunConfig
+from google.adk.agents.invocation_context import LlmCallsLimitExceededError
+from google.adk.models.base_llm import BaseLlm
+
+from donation_agent import telemetry
+from donation_agent.answers import last_reply, model_replies, run_agent, text_of
 from donation_agent.api_client import ApiClient
-from donation_agent.tools import TOOLS, run_tool
+from donation_agent.tools import tools_for
 
 SYSTEM = """\
 You help pet owners find animal associations near them that need the accessories they can donate.
@@ -23,21 +29,22 @@ class StepLimitError(Exception):
     """The model was still calling tools after max_steps calls."""
 
 
-def run_loop(model: BaseChatModel, api: ApiClient, message: str, max_steps: int = 8) -> str:
-    """Call the model, run the tools it asks for, and repeat until it answers."""
-    with_tools = model.bind_tools(TOOLS)
-    messages: list[BaseMessage] = [SystemMessage(SYSTEM), HumanMessage(message)]
-    for _ in range(max_steps):
-        reply = with_tools.invoke(messages)
-        check_complete(reply)
-        if not reply.tool_calls:
-            return reply.text.strip()
+def needs_agent(model: BaseLlm, api: ApiClient) -> LlmAgent:
+    return LlmAgent(name="needs_helper", model=model, instruction=SYSTEM, tools=tools_for(api))
 
-        # The reply goes back unchanged: Gemini needs the thought signatures it carries.
-        messages.append(reply)
-        # One result per tool call, each tied to its call by id.
-        for call in reply.tool_calls:
-            text, failed = run_tool(api, call["name"], call["args"])
-            status = "error" if failed else "success"
-            messages.append(ToolMessage(text, tool_call_id=call["id"], status=status))
-    raise StepLimitError(f"no answer after {max_steps} model calls")
+
+async def run_loop(model: BaseLlm, api: ApiClient, message: str, max_steps: int = 8) -> str:
+    """The model's answer to the owner's question, after at most max_steps model calls."""
+    with telemetry.span(
+        "model.loop", model=telemetry.model_name(model), input=telemetry.payload(message)
+    ) as attrs:
+        try:
+            events = await run_agent(
+                needs_agent(model, api), message, RunConfig(max_llm_calls=max_steps)
+            )
+        except LlmCallsLimitExceededError as err:
+            raise StepLimitError(f"no answer after {max_steps} model calls") from err
+        attrs |= telemetry.model_reply(next(reversed(model_replies(events)), None))
+        answer = text_of(last_reply(events)).strip()
+        attrs["output"] = telemetry.payload(answer)
+        return answer

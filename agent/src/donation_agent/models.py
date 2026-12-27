@@ -1,9 +1,19 @@
-"""The chat model. The rest of the code takes any LangChain chat model."""
+"""The model. The rest of the code takes any ADK model (a BaseLlm), so tests can pass a fake."""
 
-from langchain_core.language_models import BaseChatModel
-from langchain_google_genai import ChatGoogleGenerativeAI
+import os
+
+from google.adk.models.base_llm import BaseLlm
+from google.adk.models.google_llm import Gemini
+
+KEY_VARIABLES = ("GOOGLE_API_KEY", "GEMINI_API_KEY")
 
 
-def chat_model(name: str) -> BaseChatModel:
-    """A Gemini model. It reads GOOGLE_API_KEY, or GEMINI_API_KEY, from the environment."""
-    return ChatGoogleGenerativeAI(model=name)
+def gemini(name: str) -> BaseLlm:
+    """A Gemini model. It reads GOOGLE_API_KEY, or GEMINI_API_KEY, from the environment
+    when it makes its first call."""
+    return Gemini(model=name)
+
+
+def has_key() -> bool:
+    """Whether a Gemini API key is set up. The model only finds out at its first call."""
+    return any(os.getenv(name) for name in KEY_VARIABLES)
