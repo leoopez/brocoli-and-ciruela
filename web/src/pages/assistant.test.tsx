@@ -107,6 +107,23 @@ describe('assistant', () => {
     expect(bodies(fetchMock).at(-1)).toEqual(['/agent/threads/t1/reply', { reply: false }])
   })
 
+  it('fills in the example on Tab, only into an empty first message', async () => {
+    mockApi(me)
+    renderApp('/assistant')
+    const box = await screen.findByRole('textbox')
+    expect(box).toHaveAttribute('placeholder', expect.stringContaining('press Tab'))
+    await userEvent.click(box)
+    await userEvent.tab()
+    expect(box).toHaveValue('A medium dog bed in good condition and two leashes')
+    expect(box).toHaveFocus()
+
+    await userEvent.clear(box)
+    await userEvent.type(box, 'a ball')
+    await userEvent.tab()
+    expect(box).toHaveValue('a ball')
+    expect(box).not.toHaveFocus()
+  })
+
   it('says when there is nothing to give away', async () => {
     mockApi({ ...me, 'POST /agent/threads': reply({ ...(done(false) as Extract<AssistantTurn, { status: 'done' }>), found_items: false }) })
     renderApp('/assistant')
