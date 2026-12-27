@@ -10,7 +10,9 @@ KEY_VARIABLES = ("GOOGLE_API_KEY", "GEMINI_API_KEY")
 
 def gemini(name: str) -> BaseLlm:
     """A Gemini model. It reads GOOGLE_API_KEY, or GEMINI_API_KEY, from the environment
-    when it makes its first call."""
+    when it makes its first call. `name` comes from MODEL, which has no default."""
+    if not name:
+        raise SystemExit("No model: set MODEL in agent/.env, for example MODEL=gemini-4-hydrogen.")
     return Gemini(model=name)
 
 
