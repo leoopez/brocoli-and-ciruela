@@ -23,7 +23,7 @@ The agent is built with Google's [Agent Development Kit](https://google.github.i
 
 Check [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) and your key's limits before running many calls.
 
-The default model is `gemini-3.5-flash`. Set `MODEL` in `.env` to use another one your key can reach, and compare them with `eval`. The model is created in `src/donation_agent/models.py`; the rest of the code takes any ADK model, so another provider (ADK reaches many through LiteLLM) would only change that file.
+The model comes from `MODEL` in `.env` (or the environment) when the agent starts; there is no built-in default, and the agent stops with a message if it is missing. `.env.example` sets `gemini-4-hydrogen`. Use any model your key can reach, and compare them with `eval`. The model is created in `src/donation_agent/models.py`; the rest of the code takes any ADK model, so another provider (ADK reaches many through LiteLLM) would only change that file.
 
 ## The chat box
 
