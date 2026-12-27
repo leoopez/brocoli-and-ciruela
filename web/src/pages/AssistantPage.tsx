@@ -17,6 +17,8 @@ type NewEntry = Entry extends infer E ? (E extends Entry ? Omit<E, 'id'> : never
 
 type Send = { reply: string | boolean; shown: string }
 
+const EXAMPLE = 'A medium dog bed in good condition and two leashes'
+
 export function AssistantPage() {
   const queryClient = useQueryClient()
   const [entries, setEntries] = useState<Entry[]>([])
@@ -122,12 +124,19 @@ export function AssistantPage() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
+                // Tab fills in the example, but only into an empty first message, so
+                // otherwise it still moves focus as usual.
+                if (e.key === 'Tab' && !e.shiftKey && !asking && !text) {
+                  e.preventDefault()
+                  setText(EXAMPLE)
+                  return
+                }
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault()
                   e.currentTarget.form?.requestSubmit()
                 }
               }}
-              placeholder={asking ? 'Your answer' : 'A medium dog bed in good condition and two leashes'}
+              placeholder={asking ? 'Your answer' : `${EXAMPLE} (press Tab to use this example)`}
               disabled={send.isPending}
             />
             <button type="submit" className="button" disabled={send.isPending || !text.trim()}>
