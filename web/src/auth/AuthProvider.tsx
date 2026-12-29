@@ -34,6 +34,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: (input) => authApi.login(input).then(start),
       signup: (input) => authApi.signup(input).then(start),
       signupAssociation: (input) => authApi.signupAssociation(input).then(start),
+      updateUser: (user) => queryClient.setQueryData(meKey(token), user),
       logout: async () => {
         try {
           await authApi.logout()

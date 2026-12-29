@@ -29,6 +29,11 @@ func TestSocialValidation(t *testing.T) {
 		{"leave bad id", member, "DELETE", "/v1/associations/x/gold-membership", ``, "id must be a UUID"},
 		{"decide bad status", association, "POST", "/v1/associations/mine/gold-members/" + someID + "/decision", `{"status":"pending"}`, "status"},
 		{"decide bad id", association, "POST", "/v1/associations/mine/gold-members/x/decision", `{"status":"active"}`, "id must be a UUID"},
+		{"friend email and id", member, "POST", "/v1/friends", `{"email":"a@example.com","user_id":"` + someID + `"}`, "not both"},
+		{"friend bad user id", member, "POST", "/v1/friends", `{"user_id":"x"}`, "user_id must be a UUID"},
+		{"people without lat", member, "GET", "/v1/people/nearby?lng=1", ``, "lat"},
+		{"people long name", member, "GET", "/v1/people/nearby?lat=1&lng=1&q=" + strings.Repeat("x", maxNameSearchLen+1), ``, "q must be"},
+		{"discoverable missing", member, "PUT", "/v1/me/discoverable", `{}`, "discoverable is required"},
 		{"list bad status", association, "GET", "/v1/associations/mine/gold-members?status=gold", ``, "status"},
 	}
 	for _, c := range cases {
@@ -189,4 +194,77 @@ func TestGoldMembers(t *testing.T) {
 	if mine := decode[listResponse[store.GoldMembership]](t, send(t, e.h, "GET", "/v1/gold-memberships", ben, ""), http.StatusOK).Data; len(mine) != 0 {
 		t.Fatalf("a suspended association is still listed: %+v", mine)
 	}
+}
+
+func TestNearbyPeople(t *testing.T) {
+	e := newEnv(t)
+	ana, _, anaID := e.member("Ana")
+	ben, _, benID := e.member("Ben")
+	cy, _, cyID := e.member("Cy")
+	dee, _, deeID := e.member("Dee")
+	_, _, hidID := e.member("Hidden")
+
+	// Everyone lives around a point no other test uses; Dee 40 km away.
+	home := func(id string, lat, lng float64) {
+		e.exec(`INSERT INTO owner_locations (user_id, label, location, city, is_default)
+			VALUES ($1, 'Home', ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography, 'Testville', true)`, id, lat, lng)
+	}
+	home(anaID, -44.0, 171.0)
+	home(benID, -44.0, 171.02) // about 1.6 km east
+	home(cyID, -44.0, 171.06)  // about 5 km
+	home(deeID, -44.36, 171.0) // about 40 km
+	home(hidID, -44.0, 171.01) // close, but not discoverable
+
+	setDiscoverable := func(token string, on bool) store.User {
+		body := fmt.Sprintf(`{"discoverable":%t}`, on)
+		return decode[struct{ User store.User }](t, send(t, e.h, "PUT", "/v1/me/discoverable", token, body), http.StatusOK).User
+	}
+	for _, tok := range []string{ben, cy, dee} {
+		if u := setDiscoverable(tok, true); !u.Discoverable {
+			t.Fatalf("not discoverable: %+v", u)
+		}
+	}
+	// Ben and Cy are friends, so Cy is a mutual friend once Ana befriends Cy.
+	send(t, e.h, "POST", "/v1/friends", ben, `{"user_id":"`+cyID+`"}`)
+	send(t, e.h, "POST", "/v1/friends", cy, `{"user_id":"`+benID+`"}`)
+
+	nearby := func(query string) []store.NearbyMember {
+		target := "/v1/people/nearby?lat=-44&lng=171&radius_m=10000" + query
+		return decode[listResponse[store.NearbyMember]](t, send(t, e.h, "GET", target, ana, ""), http.StatusOK).Data
+	}
+	people := nearby("")
+	if len(people) != 2 || people[0].UserID != benID || people[1].UserID != cyID {
+		t.Fatalf("want Ben then Cy (not Ana, Hidden or Dee), got %+v", people)
+	}
+	if people[0].DistanceKm != 2 || people[0].Status != nil || people[0].City == nil || *people[0].City != "Testville" {
+		t.Fatalf("Ben: %+v", people[0])
+	}
+	if got := nearby("&q=c"); len(got) != 1 || got[0].UserID != cyID {
+		t.Fatalf("name search: %+v", got)
+	}
+	if got := nearby("&q=%25"); len(got) != 0 {
+		t.Fatalf("%% is literal, got %+v", got)
+	}
+
+	// Connecting by id works for discoverable members only.
+	wantError(t, send(t, e.h, "POST", "/v1/friends", ana, `{"user_id":"`+hidID+`"}`), http.StatusNotFound, "member_not_found")
+	asked := decode[store.Friend](t, send(t, e.h, "POST", "/v1/friends", ana, `{"user_id":"`+cyID+`"}`), http.StatusCreated)
+	if asked.Status != store.FriendOutgoing {
+		t.Fatalf("asked: %+v", asked)
+	}
+	send(t, e.h, "POST", "/v1/friends/"+anaID+"/accept", cy, "")
+	people = nearby("")
+	if s := people[1].Status; s == nil || *s != store.FriendAccepted {
+		t.Fatalf("Cy status: %+v", people[1])
+	}
+	if people[0].MutualFriends != 1 {
+		t.Fatalf("Ben should share Cy with Ana: %+v", people[0])
+	}
+
+	// Turning it off hides them, but existing friends can still reach them by id.
+	setDiscoverable(cy, false)
+	if got := nearby(""); len(got) != 1 || got[0].UserID != benID {
+		t.Fatalf("after Cy hid: %+v", got)
+	}
+	wantError(t, send(t, e.h, "POST", "/v1/friends", ana, `{"user_id":"`+cyID+`"}`), http.StatusConflict, "already_friends")
 }

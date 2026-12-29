@@ -10,6 +10,7 @@ import { FriendsPage } from './pages/FriendsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { MyItemsPage } from './pages/MyItemsPage'
+import { NetworkPage } from './pages/NetworkPage'
 import { NewItemPage } from './pages/NewItemPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { OfferItemPage } from './pages/OfferItemPage'
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
               { path: 'items/new', element: <NewItemPage /> },
               { path: 'items/:itemId/offer', element: <OfferItemPage /> },
               { path: 'friends', element: <FriendsPage /> },
+              { path: 'network', element: <NetworkPage /> },
             ],
           },
           {

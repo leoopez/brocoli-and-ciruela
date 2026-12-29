@@ -37,6 +37,7 @@ func (s *server) writeStoreError(w http.ResponseWriter, r *http.Request, err err
 
 var friendErrors = []errorCase{
 	{store.ErrMemberNotFound, http.StatusNotFound, "member_not_found"},
+	{store.ErrPersonNotFound, http.StatusNotFound, "member_not_found"},
 	{store.ErrFriendNotFound, http.StatusNotFound, "friend_not_found"},
 	{store.ErrFriendSelf, http.StatusUnprocessableEntity, "cannot_friend_self"},
 	{store.ErrAlreadyFriends, http.StatusConflict, "already_friends"},
@@ -51,21 +52,37 @@ func (s *server) listFriends(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// addFriend handles POST /v1/friends {"email"}: a friend request, or the
-// answer to theirs.
+// addFriend handles POST /v1/friends {"email"} or {"user_id"}: a friend
+// request, or the answer to theirs. user_id is for members found nearby.
 func (s *server) addFriend(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Email string `json:"email"`
+		Email  string `json:"email"`
+		UserID string `json:"user_id"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	req.Email = strings.TrimSpace(req.Email)
-	if err := errors.Join(cleanText("email", &req.Email, 1, maxEmailLen), checkOptionalEmail("email", req.Email)); err != nil {
+	req.Email, req.UserID = strings.TrimSpace(req.Email), strings.TrimSpace(req.UserID)
+	var err error
+	switch {
+	case req.Email != "" && req.UserID != "":
+		err = errors.New("send email or user_id, not both")
+	case req.UserID != "":
+		err = checkID("user_id", req.UserID, true)
+	default:
+		err = errors.Join(cleanText("email", &req.Email, 1, maxEmailLen), checkOptionalEmail("email", req.Email))
+	}
+	if err != nil {
 		writeInvalidBody(w, err)
 		return
 	}
-	friend, err := s.store.AddFriend(r.Context(), sessionFrom(r.Context()).user.ID, req.Email)
+	userID := sessionFrom(r.Context()).user.ID
+	var friend store.Friend
+	if req.UserID != "" {
+		friend, err = s.store.AddFriendByID(r.Context(), userID, req.UserID)
+	} else {
+		friend, err = s.store.AddFriend(r.Context(), userID, req.Email)
+	}
 	if !s.writeStoreError(w, r, err, friendErrors) {
 		writeJSON(w, http.StatusCreated, friend)
 	}
@@ -92,6 +109,45 @@ func (s *server) removeFriend(w http.ResponseWriter, r *http.Request) {
 	err := s.store.RemoveFriend(r.Context(), sessionFrom(r.Context()).user.ID, userID)
 	if !s.writeStoreError(w, r, err, friendErrors) {
 		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// --- people nearby ---
+
+const maxNameSearchLen = 80
+
+// nearbyPeople handles GET /v1/people/nearby?lat=&lng=[&q=][&radius_m=][&limit=]:
+// discoverable members around a point, with a rough distance only.
+func (s *server) nearbyPeople(w http.ResponseWriter, r *http.Request) {
+	v := r.URL.Query()
+	near, err := parseNearbyQuery(v)
+	name := v.Get("q")
+	if err = errors.Join(err, cleanText("q", &name, 0, maxNameSearchLen)); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_query", oneLine(err))
+		return
+	}
+	people, err := s.store.NearbyMembers(r.Context(), sessionFrom(r.Context()).user.ID,
+		store.PeopleQuery{NearbyQuery: near, Name: name})
+	if !s.writeStoreError(w, r, err, nil) {
+		writeJSON(w, http.StatusOK, list(people))
+	}
+}
+
+// setDiscoverable handles PUT /v1/me/discoverable {"discoverable": bool}.
+func (s *server) setDiscoverable(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Discoverable *bool `json:"discoverable"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	if req.Discoverable == nil {
+		writeInvalidBody(w, errors.New("discoverable is required and must be true or false"))
+		return
+	}
+	user, err := s.store.SetDiscoverable(r.Context(), sessionFrom(r.Context()).user.ID, *req.Discoverable)
+	if !s.writeStoreError(w, r, err, nil) {
+		writeJSON(w, http.StatusOK, map[string]store.User{"user": user})
 	}
 }
 

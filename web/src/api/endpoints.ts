@@ -18,6 +18,7 @@ import type {
   Match,
   NearbyAssociation,
   NearbyListing,
+  NearbyMember,
   NearbyNeed,
   Photo,
   PickupLocation,
@@ -57,7 +58,7 @@ export interface NearbyQuery {
 export const catalogApi = {
   categories: (signal?: AbortSignal) => api<List<Category>>('/v1/categories', { signal }).then((r) => r.data),
   nearbyAssociations: ({ lat, lng, radiusM }: NearbyQuery, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ lat: String(lat), lng: String(lng) })
+    const params = new URLSearchParams({ lat: String(lat), lng: String(lng), limit: '50' })
     if (radiusM !== undefined) params.set('radius_m', String(radiusM))
     return api<List<NearbyAssociation>>(`/v1/associations/nearby?${params}`, { signal }).then((r) => r.data)
   },
@@ -187,9 +188,29 @@ export const friendsApi = {
   list: (signal?: AbortSignal) => api<List<Friend>>('/v1/friends', { signal }).then((r) => r.data),
   /** Asks the member with this email; if they already asked you, you become friends. */
   add: (email: string) => api<Friend>('/v1/friends', { method: 'POST', body: { email } }),
+  /** The same, for a member found in the people-nearby search. */
+  addById: (userId: string) => api<Friend>('/v1/friends', { method: 'POST', body: { user_id: userId } }),
   accept: (userId: string) => api<Friend>(`/v1/friends/${encodeURIComponent(userId)}/accept`, { method: 'POST' }),
   /** Unfriends, declines their request, or withdraws yours. */
   remove: (userId: string) => api<void>(`/v1/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+}
+
+export interface PeopleQuery extends NearbyQuery {
+  /** Part of their name; empty for anyone. */
+  name?: string
+}
+
+/** Members who chose to be found, near a point. */
+export const peopleApi = {
+  nearby: ({ lat, lng, radiusM, name }: PeopleQuery, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ lat: String(lat), lng: String(lng), limit: '50' })
+    if (radiusM !== undefined) params.set('radius_m', String(radiusM))
+    if (name) params.set('q', name)
+    return api<List<NearbyMember>>(`/v1/people/nearby?${params}`, { signal }).then((r) => r.data)
+  },
+  /** Shows or hides the member in other members' search. Returns the updated user. */
+  setDiscoverable: (discoverable: boolean) =>
+    api<{ user: User }>('/v1/me/discoverable', { method: 'PUT', body: { discoverable } }).then((r) => r.user),
 }
 
 const goldPath = (associationId: string) => `/v1/associations/${encodeURIComponent(associationId)}/gold-membership`

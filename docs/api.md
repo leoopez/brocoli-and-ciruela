@@ -89,7 +89,7 @@ Returns `201`:
 ```json
 {
   "user": {"id": "…", "email": "ana@example.com", "display_name": "Ana", "role": "member",
-           "email_verified": false, "created_at": "…"},
+           "email_verified": false, "discoverable": false, "created_at": "…"},
   "token": "bcs_…",
   "expires_at": "2027-01-17T11:24:20Z"
 }
@@ -265,13 +265,36 @@ A friend, from your side:
 Your friends and open requests both ways: incoming first, then friends, then outgoing, each by name.
 
 #### `POST /v1/friends`
-Asks the member with this email to be friends: `{"email": "ben@example.com"}`. If they had already asked you, you become friends instead. Returns `201` with the friend. Errors: `400 invalid_body`, `404 member_not_found` (no member has that email; association and staff accounts can't be friends), `409 already_friends`, `409 already_asked`, `422 cannot_friend_self`.
+Asks the member with this email to be friends: `{"email": "ben@example.com"}`, or a member found in [people nearby](#people-nearby-needs-a-member-token) by id: `{"user_id": "…"}`. Send one or the other. If they had already asked you, you become friends instead. Returns `201` with the friend. Errors: `400 invalid_body`, `404 member_not_found` (no member has that email; association and staff accounts can't be friends; by id, the member isn't discoverable and has no friendship or request with you), `409 already_friends`, `409 already_asked`, `422 cannot_friend_self`.
 
 #### `POST /v1/friends/{userID}/accept`
 Accepts their request. Accepting again is fine. Returns `200` with the friend. Errors: `404 friend_not_found`, `409 not_yours_to_accept` (you sent that request).
 
 #### `DELETE /v1/friends/{userID}`
 Ends a friendship, declines their request, or withdraws yours. Returns `204`. Errors: `404 friend_not_found`.
+
+### People nearby (needs a `member` token)
+Members can choose to be found by other members near them, like a local network. It is off until they turn it on. A discoverable member is found by the default address of their pickup locations; one with no default address isn't found.
+
+#### `PUT /v1/me/discoverable`
+Turns it on or off: `{"discoverable": true}`. Returns `200 {"user": {…}}`, the updated user. Errors: `400 invalid_body`.
+
+#### `GET /v1/people/nearby`
+Discoverable members within `radius_m` of the point, nearest first, leaving you out. Anyone logged in as a member can search, discoverable or not.
+
+| Param | Required | Default | Notes |
+|---|---|---|---|
+| `lat` | yes | | -90 to 90 |
+| `lng` | yes | | -180 to 180 |
+| `q` | no | | part of their display name, case ignored, up to 80 characters |
+| `radius_m` | no | 15000 | 1 to 50000 |
+| `limit` | no | 20 | 1 to 100 |
+
+```json
+{"data": [{"user_id": "…", "display_name": "Ben", "city": "Madrid", "distance_km": 2, "mutual_friends": 1, "status": null}]}
+```
+
+Addresses stay private: a member's point is never returned, only their city and `distance_km`, the distance rounded up to the whole kilometre (at least 1). `mutual_friends` counts friends you share. `status` is where you stand with them, as in [Friends](#friends-needs-a-member-token), or `null` when neither has asked. Connect with `POST /v1/friends {"user_id"}`. Errors: `400 invalid_query`.
 
 ### Gold members
 A gold member follows and backs an association. It isn't one of the accounts that run the association, and it has no payment for now (see [payments.md](payments.md)). A member applies, the association approves or declines, and either side can end it later.

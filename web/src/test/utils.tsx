@@ -47,5 +47,6 @@ export const sampleUser = {
   display_name: 'Ana',
   role: 'member' as const,
   email_verified: false,
+  discoverable: false,
   created_at: '2026-12-18T10:00:00Z',
 }
