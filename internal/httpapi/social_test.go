@@ -210,10 +210,10 @@ func TestNearbyPeople(t *testing.T) {
 			VALUES ($1, 'Home', ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography, 'Testville', true)`, id, lat, lng)
 	}
 	home(anaID, -44.0, 171.0)
-	home(benID, -44.0, 171.02)  // about 1.6 km east
-	home(cyID, -44.0, 171.06)   // about 5 km
-	home(deeID, -44.36, 171.0)  // about 40 km
-	home(hidID, -44.0, 171.01)  // close, but not discoverable
+	home(benID, -44.0, 171.02) // about 1.6 km east
+	home(cyID, -44.0, 171.06)  // about 5 km
+	home(deeID, -44.36, 171.0) // about 40 km
+	home(hidID, -44.0, 171.01) // close, but not discoverable
 
 	setDiscoverable := func(token string, on bool) store.User {
 		body := fmt.Sprintf(`{"discoverable":%t}`, on)
