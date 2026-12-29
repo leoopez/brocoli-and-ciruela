@@ -9,6 +9,8 @@ export interface User {
   display_name: string
   role: Role
   email_verified: boolean
+  /** A member who shows up in other members' people-nearby search. */
+  discoverable: boolean
   created_at: string
 }
 
@@ -233,6 +235,20 @@ export interface Friend {
   status: FriendStatus
   /** When they became friends, or when the request was sent. */
   since: string
+}
+
+/**
+ * A discoverable member near a search point. Their address stays private:
+ * only their city and a distance rounded up to the whole kilometre.
+ */
+export interface NearbyMember {
+  user_id: string
+  display_name: string
+  city: string | null
+  distance_km: number
+  mutual_friends: number
+  /** Where you stand with them; null when neither of you has asked. */
+  status: FriendStatus | null
 }
 
 export type GoldStatus = 'pending' | 'active' | 'declined'

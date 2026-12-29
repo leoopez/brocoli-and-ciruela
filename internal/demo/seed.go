@@ -195,7 +195,7 @@ func seedListings(ctx context.Context, tx pgx.Tx, id string, as Association, cat
 func seedOwner(ctx context.Context, tx pgx.Tx, a Area, o Owner, categories map[string]string, res *Result) error {
 	var userID string
 	err := tx.QueryRow(ctx, `
-		INSERT INTO users (email, display_name, role) VALUES ($1, $2, 'member')
+		INSERT INTO users (email, display_name, role, discoverable) VALUES ($1, $2, 'member', true)
 		ON CONFLICT (email) DO NOTHING
 		RETURNING id::text`, o.Email, o.DisplayName).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {

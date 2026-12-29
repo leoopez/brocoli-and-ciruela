@@ -48,6 +48,9 @@ CREATE TABLE users (
   phone             text,
   role              user_role NOT NULL DEFAULT 'member',
   email_verified_at timestamptz,
+  -- A member who opts in shows up, by name and rough distance, in other
+  -- members' "people nearby" search. Off until they turn it on.
+  discoverable      boolean NOT NULL DEFAULT false,
   deleted_at        timestamptz,
   created_at        timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now()

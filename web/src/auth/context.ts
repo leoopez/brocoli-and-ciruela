@@ -12,6 +12,8 @@ export interface AuthState {
   /** Creates an association's login; its details are registered next. */
   signupAssociation(input: SignupInput): Promise<User>
   logout(): Promise<void>
+  /** Replaces the logged-in user after the API changed them, such as a setting. */
+  updateUser(user: User): void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

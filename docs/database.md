@@ -38,6 +38,7 @@ erDiagram
     citext email UK
     text display_name
     user_role role
+    boolean discoverable
   }
   associations {
     uuid id PK
@@ -101,7 +102,7 @@ erDiagram
 
 | Table | Purpose |
 |---|---|
-| `users` | Every account. `role` is `member` (everyone who donates), `association` (an association's login) or `staff` (platform staff, made by hand). Accounts are soft-deleted with `deleted_at`. |
+| `users` | Every account. `role` is `member` (everyone who donates), `association` (an association's login) or `staff` (platform staff, made by hand). Accounts are soft-deleted with `deleted_at`. A member with `discoverable` on shows up in other members' people-nearby search, by the default `owner_locations` point; it is off by default. |
 | `associations` | Shelters and rescues, each with a geographic point, legal name and tax id (RFC). `status` is `pending` until staff review it, then `verified`, `rejected` or `suspended`; only `verified` ones are public. `review_note`, `reviewed_by` and `reviewed_at` record the last review. |
 | `association_members` | Links an association account to the association it manages. A unique index allows one association per account; an association could have several accounts later. |
 | `owner_locations` | Places a member can hand items off from, such as home or work. Each member has at most one default. |

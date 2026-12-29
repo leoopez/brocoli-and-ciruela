@@ -124,6 +124,18 @@ a { color: var(--accent); }
 .need-description { margin: 0.25rem 0 0; max-width: 60ch; }
 .section-title { margin-top: 1.5rem; font-size: 1.15rem; }
 
+/* Tabs */
+.tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--border); margin: 1.5rem 0 1rem; }
+.tab {
+  font: inherit; font-weight: 600; cursor: pointer; padding: 0.5rem 1rem; margin-bottom: -1px;
+  background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent;
+}
+.tab[aria-selected='true'] { color: var(--brand); border-bottom-color: var(--brand); }
+.tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.toggle { display: flex; align-items: flex-start; gap: 0.6rem; font-weight: 500; }
+.toggle input { margin-top: 0.3rem; }
+.toggle .hint { display: block; }
+
 /* Assistant chat */
 .chat { display: grid; gap: 1rem; }
 .chat .card-header { margin: 0; }

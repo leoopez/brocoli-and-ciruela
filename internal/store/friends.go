@@ -18,6 +18,7 @@ const (
 
 var (
 	ErrMemberNotFound  = errors.New("no member has that email")
+	ErrPersonNotFound  = errors.New("no discoverable member with that id")
 	ErrFriendSelf      = errors.New("you can't add yourself as a friend")
 	ErrAlreadyFriends  = errors.New("you are already friends")
 	ErrAlreadyAsked    = errors.New("you already asked them; they haven't answered yet")
@@ -73,12 +74,36 @@ func friendWith(ctx context.Context, q pgx.Tx, userID, otherID string) (Friend, 
 // already asked, it accepts their request instead. Only members can be
 // friends: an association or staff account counts as not found.
 func (s *Store) AddFriend(ctx context.Context, userID, email string) (Friend, error) {
+	return s.addFriend(ctx, userID, `
+		SELECT id::text FROM users
+		WHERE email = $1 AND role = 'member' AND deleted_at IS NULL`, email)
+}
+
+// AddFriendByID is AddFriend for a member found in the people-nearby search.
+// Only a discoverable member, or one the member already has a friendship or
+// request with, can be asked this way: an id alone doesn't let a stranger
+// reach someone who chose not to be found.
+func (s *Store) AddFriendByID(ctx context.Context, userID, otherID string) (Friend, error) {
+	f, err := s.addFriend(ctx, userID, `
+		SELECT u.id::text FROM users u
+		WHERE u.id = $1 AND u.role = 'member' AND u.deleted_at IS NULL
+		  AND (u.discoverable OR EXISTS (
+		    SELECT 1 FROM friendships f
+		    WHERE (f.requester_id = u.id AND f.addressee_id = $2)
+		       OR (f.requester_id = $2 AND f.addressee_id = u.id)))`, otherID, userID)
+	if errors.Is(err, ErrMemberNotFound) {
+		err = ErrPersonNotFound
+	}
+	return f, err
+}
+
+// addFriend runs lookup, which returns the other member's id or no row, and
+// asks them, or accepts their request.
+func (s *Store) addFriend(ctx context.Context, userID, lookup string, args ...any) (Friend, error) {
 	var friend Friend
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var otherID string
-		err := tx.QueryRow(ctx, `
-			SELECT id::text FROM users
-			WHERE email = $1 AND role = 'member' AND deleted_at IS NULL`, email).Scan(&otherID)
+		err := tx.QueryRow(ctx, lookup, args...).Scan(&otherID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrMemberNotFound
 		}

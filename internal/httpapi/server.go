@@ -44,8 +44,11 @@ type Store interface {
 
 	ListFriends(ctx context.Context, userID string) ([]store.Friend, error)
 	AddFriend(ctx context.Context, userID, email string) (store.Friend, error)
+	AddFriendByID(ctx context.Context, userID, otherID string) (store.Friend, error)
 	AcceptFriend(ctx context.Context, userID, otherID string) (store.Friend, error)
 	RemoveFriend(ctx context.Context, userID, otherID string) error
+	NearbyMembers(ctx context.Context, userID string, q store.PeopleQuery) ([]store.NearbyMember, error)
+	SetDiscoverable(ctx context.Context, userID string, on bool) (store.User, error)
 
 	MyGoldMemberships(ctx context.Context, userID string) ([]store.GoldMembership, error)
 	ApplyForGold(ctx context.Context, userID, associationID, message string) (store.GoldMembership, error)
@@ -112,6 +115,8 @@ func New(st Store, log *slog.Logger, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/friends", s.requireRole(s.addFriend, roleMember))
 	mux.HandleFunc("POST /v1/friends/{userID}/accept", s.requireRole(s.acceptFriend, roleMember))
 	mux.HandleFunc("DELETE /v1/friends/{userID}", s.requireRole(s.removeFriend, roleMember))
+	mux.HandleFunc("GET /v1/people/nearby", s.requireRole(s.nearbyPeople, roleMember))
+	mux.HandleFunc("PUT /v1/me/discoverable", s.requireRole(s.setDiscoverable, roleMember))
 	mux.HandleFunc("GET /v1/gold-memberships", s.requireRole(s.myGoldMemberships, roleMember))
 	mux.HandleFunc("POST /v1/associations/{id}/gold-membership", s.requireRole(s.applyForGold, roleMember))
 	mux.HandleFunc("DELETE /v1/associations/{id}/gold-membership", s.requireRole(s.leaveGold, roleMember))

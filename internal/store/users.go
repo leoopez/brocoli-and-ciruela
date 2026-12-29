@@ -20,14 +20,15 @@ type User struct {
 	DisplayName   string    `json:"display_name"`
 	Role          string    `json:"role"`
 	EmailVerified bool      `json:"email_verified"`
+	Discoverable  bool      `json:"discoverable"` // shows up in other members' people-nearby search
 	CreatedAt     time.Time `json:"created_at"`
 }
 
 const userColumns = `u.id::text, u.email::text, u.display_name, u.role::text,
-	u.email_verified_at IS NOT NULL, u.created_at`
+	u.email_verified_at IS NOT NULL, u.discoverable, u.created_at`
 
 func userFields(u *User) []any {
-	return []any{&u.ID, &u.Email, &u.DisplayName, &u.Role, &u.EmailVerified, &u.CreatedAt}
+	return []any{&u.ID, &u.Email, &u.DisplayName, &u.Role, &u.EmailVerified, &u.Discoverable, &u.CreatedAt}
 }
 
 type NewUser struct {
